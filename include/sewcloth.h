@@ -61,6 +61,33 @@ int sc_cg_iterations(const ScCloth *c);
  *  than from a number that happened to work. */
 float sc_max_stable_step(const ScCloth *c);
 
+/* ------------------------------------------------------------------ */
+/* Colliders.
+ *
+ * ANALYTIC ONLY, for now, and the difference from the reference is worth
+ * stating rather than discovering: Blender tests triangle against triangle
+ * through a BVH and distributes the response by barycentric coordinates.
+ * These are exact surfaces with the response applied per vertex, which is
+ * cheaper and has no broad phase at all -- but it cannot collide against an
+ * arbitrary mesh, and it cannot see a facet passing between two vertices.
+ * A mesh collider needs the BVH; that is the next increment, not this one.
+ */
+
+/** Half-space: the cloth stays where dot(n, x) >= d. */
+int sc_add_plane(ScCloth *c, float nx, float ny, float nz, float d);
+/** Sphere the cloth stays outside of. */
+int sc_add_sphere(ScCloth *c, float cx, float cy, float cz, float radius);
+void sc_clear_colliders(ScCloth *c);
+
+/** Separation held between cloth and collider, cm. Blender keeps the sum of
+ *  two epsilons, one on each surface; this is that distance directly. */
+void sc_set_thickness(ScCloth *c, float cm);
+/** 0 slides freely, 1 stops dead tangentially. */
+void sc_set_friction(ScCloth *c, float f);
+
+/** Vertices the last step had to push out — zero means nothing touched. */
+int sc_contacts(const ScCloth *c);
+
 /** What is actually implemented, so a caller can refuse to guess. */
 typedef struct ScCapabilities {
   int gravity;    /* integrator and external forces */

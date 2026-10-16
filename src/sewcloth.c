@@ -46,6 +46,16 @@ struct ScCloth {
   float *px, *py, *pz;
   float *qx, *qy, *qz;
 
+  /* Colliders, analytic. See the header for what that costs us against the
+   * reference. */
+  struct ScCollider {
+    int kind; /* 0 = plane, 1 = sphere */
+    float a, b, c, d;
+  } *colliders;
+  int ncolliders, ncolliders_cap;
+  float thickness, friction;
+  int contacts;
+
   /* Interleaved xyz for the JS side. three.js wants xyzxyz in a
    * BufferGeometry attribute; the solver wants x[] y[] z[]. One pass per
    * read reconciles them, and the POINTER never moves, so the Float32Array
@@ -95,6 +105,8 @@ ScCloth *sc_create(int nverts, const float *positions)
   c->mass = 1.0f;
   c->tension = 15.0f;
   c->damping = 0.999f;
+  c->thickness = 0.2f;
+  c->friction = 0.2f;
   return c;
 }
 
@@ -110,6 +122,7 @@ void sc_destroy(ScCloth *c)
   free(c->rest);
   free(c->blocks);
   free(c->bx);
+  free(c->colliders);
   free(c);
 }
 
@@ -300,6 +313,146 @@ static void implicit_substep(ScCloth *c, float h)
   sc_integrate(c->z, c->vz, c->pinned, h, n);
 }
 
+/* Push vertices out of the colliders and take away the velocity that drove
+ * them in.
+ *
+ * Applied AFTER the step rather than as a force inside it. That is the
+ * honest simplification here: Blender resolves contact inside the solve, so
+ * a vertex it pushes out is a vertex the next iteration knows about. Doing
+ * it afterwards can leave a vertex that the springs will pull straight back
+ * in -- which is exactly what more substeps are for, and why sc_contacts()
+ * exists to say how many were touched.
+ */
+static void resolve_colliders(ScCloth *c)
+{
+  if (c->ncolliders == 0) {
+    return;
+  }
+  const float eps = c->thickness;
+  int touched = 0;
+
+  for (int i = 0; i < c->n; i++) {
+    if (c->pinned[i]) {
+      continue;
+    }
+    for (int k = 0; k < c->ncolliders; k++) {
+      const struct ScCollider *col = &c->colliders[k];
+      float nx, ny, nz, depth;
+
+      if (col->kind == 0) { /* plane: keep dot(n,x) >= d + eps */
+        nx = col->a; ny = col->b; nz = col->c;
+        const float sd = nx * c->x[i] + ny * c->y[i] + nz * c->z[i] - col->d;
+        depth = (eps - sd);
+        if (depth <= 0.0f) {
+          continue;
+        }
+      }
+      else { /* sphere: keep |x - centre| >= r + eps */
+        float dx = c->x[i] - col->a, dy = c->y[i] - col->b, dz = c->z[i] - col->c;
+        const float len2 = dx * dx + dy * dy + dz * dz;
+        const float want = col->d + eps;
+        if (len2 >= want * want) {
+          continue;
+        }
+        float len = __builtin_sqrtf(len2);
+        if (len < SC_TINY) {
+          /* dead centre: no direction to push along, so pick one rather
+           * than divide by zero and produce a NaN that spreads */
+          dx = 0.0f; dy = 0.0f; dz = 1.0f; len = 0.0f;
+          nx = 0.0f; ny = 0.0f; nz = 1.0f;
+        }
+        else {
+          const float inv = 1.0f / len;
+          nx = dx * inv; ny = dy * inv; nz = dz * inv;
+        }
+        depth = want - len;
+      }
+
+      c->x[i] += nx * depth;
+      c->y[i] += ny * depth;
+      c->z[i] += nz * depth;
+
+      /* Split the velocity: the part heading into the surface goes, the
+       * part along it is scaled by friction. */
+      const float vn = c->vx[i] * nx + c->vy[i] * ny + c->vz[i] * nz;
+      if (vn < 0.0f) {
+        float tx = c->vx[i] - vn * nx;
+        float ty = c->vy[i] - vn * ny;
+        float tz = c->vz[i] - vn * nz;
+        const float keep = 1.0f - c->friction;
+        c->vx[i] = tx * keep;
+        c->vy[i] = ty * keep;
+        c->vz[i] = tz * keep;
+      }
+      touched++;
+    }
+  }
+  c->contacts = touched;
+}
+
+static int collider_push(ScCloth *c, int kind, float a, float b, float cc, float d)
+{
+  if (!c) {
+    return 0;
+  }
+  if (c->ncolliders == c->ncolliders_cap) {
+    const int cap = c->ncolliders_cap ? c->ncolliders_cap * 2 : 4;
+    void *grown = realloc(c->colliders, (size_t)cap * sizeof(*c->colliders));
+    if (!grown) {
+      return 0;
+    }
+    c->colliders = (struct ScCollider *)grown;
+    c->ncolliders_cap = cap;
+  }
+  c->colliders[c->ncolliders].kind = kind;
+  c->colliders[c->ncolliders].a = a;
+  c->colliders[c->ncolliders].b = b;
+  c->colliders[c->ncolliders].c = cc;
+  c->colliders[c->ncolliders].d = d;
+  return ++c->ncolliders;
+}
+
+int sc_add_plane(ScCloth *c, float nx, float ny, float nz, float d)
+{
+  const float len = __builtin_sqrtf(nx * nx + ny * ny + nz * nz);
+  if (len < SC_TINY) {
+    return 0; /* a plane with no normal is not a plane */
+  }
+  const float inv = 1.0f / len;
+  return collider_push(c, 0, nx * inv, ny * inv, nz * inv, d * inv);
+}
+
+int sc_add_sphere(ScCloth *c, float cx, float cy, float cz, float radius)
+{
+  return (radius > 0.0f) ? collider_push(c, 1, cx, cy, cz, radius) : 0;
+}
+
+void sc_clear_colliders(ScCloth *c)
+{
+  if (c) {
+    c->ncolliders = 0;
+  }
+}
+
+void sc_set_thickness(ScCloth *c, float cm)
+{
+  if (c) {
+    c->thickness = cm > 0.0f ? cm : 0.0f;
+  }
+}
+
+void sc_set_friction(ScCloth *c, float f)
+{
+  if (c) {
+    c->friction = f < 0.0f ? 0.0f : (f > 1.0f ? 1.0f : f);
+  }
+}
+
+int sc_contacts(const ScCloth *c)
+{
+  return c ? c->contacts : 0;
+}
+
 void sc_set_implicit(ScCloth *c, int on)
 {
   if (!c) {
@@ -328,6 +481,7 @@ void sc_step(ScCloth *c, float dt, int substeps)
     }
     for (int s = 0; s < substeps; s++) {
       implicit_substep(c, h);
+      resolve_colliders(c);
     }
     return;
   }
@@ -364,6 +518,7 @@ void sc_step(ScCloth *c, float dt, int substeps)
     sc_integrate(c->x, c->vx, c->pinned, h, c->n);
     sc_integrate(c->y, c->vy, c->pinned, h, c->n);
     sc_integrate(c->z, c->vz, c->pinned, h, c->n);
+    resolve_colliders(c);
   }
 }
 
@@ -410,6 +565,6 @@ void sc_capabilities(ScCapabilities *out)
   out->gravity = 1;
   out->springs = 1;
   out->implicit = 1;
-  out->collision = 0;
+  out->collision = 1; /* analytic only -- see the header */
   out->self_collision = 0;
 }
