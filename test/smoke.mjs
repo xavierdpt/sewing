@@ -30,6 +30,8 @@ const api = {
   count: m.cwrap('sc_vertex_count', 'number', ['number']),
   caps: m.cwrap('sc_capabilities', null, ['number']),
   fabric: m.cwrap('sc_set_fabric', null, ['number', 'number', 'number', 'number']),
+  springs: m.cwrap('sc_set_springs', 'number', ['number', 'number', 'number']),
+  maxStep: m.cwrap('sc_max_stable_step', 'number', ['number']),
 };
 
 // three vertices in a row, centimetres
@@ -90,5 +92,42 @@ check('same view sees the second second', pos[5], 0.5 * g * 4.0,
       Math.abs(0.5 * g * dt * 2.0) * 1.02);
 
 api.destroy(cloth);
+
+// ---------------------------------------------------------------------------
+// Springs, through the same public API, against the same closed form the
+// native test uses: a mass hanging from a spring settles at an extension of
+// exactly m*g/k, whatever the damping or the step size. Testing it here and
+// not only in C proves the wiring -- sc_set_springs, the fabric parameters
+// and the force path all cross the wasm boundary intact.
+const L = 10.0;
+const hang = new Float32Array([0, 0, 0, 0, 0, -L]);
+const hp = m._malloc(hang.byteLength);
+m.HEAPF32.set(hang, hp >> 2);
+const chain = api.create(2, hp);
+m._free(hp);
+
+const pairs = new Int32Array([0, 1]);
+const pp = m._malloc(pairs.byteLength);
+m.HEAP32.set(pairs, pp >> 2);
+api.springs(chain, 1, pp);   // rest length taken from the geometry as given
+m._free(pp);
+
+const mass = 1.0, k = 2000.0;
+api.fabric(chain, mass, k, 0.99);
+api.pin(chain, 0, 1);
+
+// Substeps chosen from the fabric, not from habit: the module publishes the
+// explicit integrator's stability limit, so ask it.
+const hmax = api.maxStep(chain);
+const subs = Math.max(1, Math.ceil((1 / 60) / (hmax * 0.25)));
+console.log(`\nspring: stability limit ${hmax.toExponential(2)} s -> ${subs} substeps per frame`);
+for (let f = 0; f < 240; f++) api.step(chain, 1 / 60, subs);
+
+const cp = api.positions(chain);
+const cpos = new Float32Array(m.HEAPF32.buffer, cp, 6);
+check('hanging extension = mg/k', -cpos[5] - L, (mass * 981.0) / k, 1e-3);
+check('hanging vertex has not drifted in x', cpos[3], 0, 1e-6);
+api.destroy(chain);
+
 console.log(bad ? 'FAILED' : 'wasm module behaves as the header promises');
 process.exit(bad ? 1 : 0);

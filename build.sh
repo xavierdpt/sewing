@@ -19,14 +19,14 @@ echo "== wasm (cjs, for the node tests)"
 # to instantiate. ALLOW_MEMORY_GROWTH because a garment's vertex count is the
 # caller's business, not ours.
 emcc -O3 -msimd128 src/sewcloth.c -o build/sewcloth.cjs \
-  -s EXPORTED_FUNCTIONS='["_sc_create","_sc_destroy","_sc_set_springs","_sc_set_pinned","_sc_set_gravity","_sc_set_fabric","_sc_step","_sc_positions","_sc_velocities","_sc_vertex_count","_sc_capabilities","_malloc","_free"]' \
+  -s EXPORTED_FUNCTIONS='["_sc_create","_sc_destroy","_sc_set_springs","_sc_set_pinned","_sc_set_gravity","_sc_set_fabric","_sc_step","_sc_positions","_sc_velocities","_sc_vertex_count","_sc_capabilities","_sc_max_stable_step","_malloc","_free"]' \
   -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPF32","HEAP32","HEAPU8"]' \
   -s MODULARIZE=1 -s ENVIRONMENT='node' \
   -s ALLOW_MEMORY_GROWTH=1
 
 echo "== wasm (esm, for three.js)"
 emcc -O3 -msimd128 src/sewcloth.c -o build/sewcloth.mjs \
-  -s EXPORTED_FUNCTIONS='["_sc_create","_sc_destroy","_sc_set_springs","_sc_set_pinned","_sc_set_gravity","_sc_set_fabric","_sc_step","_sc_positions","_sc_velocities","_sc_vertex_count","_sc_capabilities","_malloc","_free"]' \
+  -s EXPORTED_FUNCTIONS='["_sc_create","_sc_destroy","_sc_set_springs","_sc_set_pinned","_sc_set_gravity","_sc_set_fabric","_sc_step","_sc_positions","_sc_velocities","_sc_vertex_count","_sc_capabilities","_sc_max_stable_step","_malloc","_free"]' \
   -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap","HEAPF32","HEAP32","HEAPU8"]' \
   -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT='web' \
   -s ALLOW_MEMORY_GROWTH=1

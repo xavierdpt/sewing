@@ -49,6 +49,11 @@ const float *sc_positions(const ScCloth *c);
 const float *sc_velocities(const ScCloth *c);
 int sc_vertex_count(const ScCloth *c);
 
+/** Largest stable `dt` for one substep at the current stiffness and mass.
+ *  Explicit integration diverges above it; choose substeps from this rather
+ *  than from a number that happened to work. */
+float sc_max_stable_step(const ScCloth *c);
+
 /** What is actually implemented, so a caller can refuse to guess. */
 typedef struct ScCapabilities {
   int gravity;    /* integrator and external forces */

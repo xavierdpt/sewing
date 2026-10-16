@@ -30,6 +30,7 @@ struct ScCloth {
   int nsprings;
   int *pairs;
   float *rest;
+  float *fx, *fy, *fz; /* force accumulator, one substep's worth */
 
   /* Interleaved xyz for the JS side. three.js wants xyzxyz in a
    * BufferGeometry attribute; the solver wants x[] y[] z[]. One pass per
@@ -48,7 +49,7 @@ ScCloth *sc_create(int nverts, const float *positions)
     return NULL;
   }
   c->n = nverts;
-  c->x = (float *)calloc((size_t)nverts * 7 + 1, sizeof(float));
+  c->x = (float *)calloc((size_t)nverts * 9 + 1, sizeof(float));
   if (!c->x) {
     free(c);
     return NULL;
@@ -58,6 +59,9 @@ ScCloth *sc_create(int nverts, const float *positions)
   c->vx = c->z + nverts;
   c->vy = c->vx + nverts;
   c->vz = c->vy + nverts;
+  c->fx = c->vz + nverts;
+  c->fy = c->fx + nverts;
+  c->fz = c->fy + nverts;
   c->packed = (float *)calloc((size_t)nverts * 3, sizeof(float));
   c->pinned = (unsigned char *)calloc((size_t)nverts, 1);
   if (!c->packed || !c->pinned) {
@@ -147,16 +151,54 @@ void sc_step(ScCloth *c, float dt, int substeps)
     return;
   }
   const float h = dt / (float)substeps;
+  const float inv_mass = (c->mass > 0.0f) ? 1.0f / c->mass : 0.0f;
+  const size_t fbytes = sizeof(float) * (size_t)c->n;
+
   for (int s = 0; s < substeps; s++) {
-    sc_accelerate(c->vx, c->pinned, c->gx, h, c->damping, c->n);
-    sc_accelerate(c->vy, c->pinned, c->gy, h, c->damping, c->n);
-    sc_accelerate(c->vz, c->pinned, c->gz, h, c->damping, c->n);
-    /* MIDDLE MISSING HERE: spring forces and the implicit solve go between
-     * accelerate and integrate. Until they do, this is free fall with pins. */
+    if (c->nsprings > 0) {
+      memset(c->fx, 0, fbytes);
+      memset(c->fy, 0, fbytes);
+      memset(c->fz, 0, fbytes);
+      /* Spring damping is proportional to stiffness. Tying them means a
+       * stiffer fabric is not also a more oscillatory one, which is what
+       * happens when a single damping constant is shared across fabrics. */
+      sc_spring_forces(c->fx, c->fy, c->fz,
+                       c->x, c->y, c->z,
+                       c->vx, c->vy, c->vz,
+                       c->pairs, c->rest, c->nsprings,
+                       c->tension, c->tension * 0.02f);
+      sc_accelerate_f(c->vx, c->fx, c->pinned, inv_mass, c->gx, h, c->damping, c->n);
+      sc_accelerate_f(c->vy, c->fy, c->pinned, inv_mass, c->gy, h, c->damping, c->n);
+      sc_accelerate_f(c->vz, c->fz, c->pinned, inv_mass, c->gz, h, c->damping, c->n);
+    }
+    else {
+      sc_accelerate(c->vx, c->pinned, c->gx, h, c->damping, c->n);
+      sc_accelerate(c->vy, c->pinned, c->gy, h, c->damping, c->n);
+      sc_accelerate(c->vz, c->pinned, c->gz, h, c->damping, c->n);
+    }
+
+    /* STILL MISSING: the implicit solve. Explicit stepping is stable only
+     * while h < 2/sqrt(tension/mass) -- at tension 15 and mass 1 that is
+     * about 0.5 s, but a real fabric's stiffness is thousands and the limit
+     * falls below a frame. sc_capabilities() reports implicit = 0 for that
+     * reason, and the caller is expected to keep substeps honest until it
+     * reports otherwise. */
     sc_integrate(c->x, c->vx, c->pinned, h, c->n);
     sc_integrate(c->y, c->vy, c->pinned, h, c->n);
     sc_integrate(c->z, c->vz, c->pinned, h, c->n);
   }
+}
+
+/** Largest stable step for explicit integration at the current stiffness:
+ *  h < 2/omega, omega = sqrt(k/m). Published so a caller can choose substeps
+ *  from the fabric rather than from superstition. */
+float sc_max_stable_step(const ScCloth *c)
+{
+  if (!c || c->tension <= 0.0f || c->mass <= 0.0f) {
+    return 1.0f;
+  }
+  const float omega = __builtin_sqrtf(c->tension / c->mass);
+  return 2.0f / omega;
 }
 
 const float *sc_positions(const ScCloth *c)
@@ -188,7 +230,7 @@ void sc_capabilities(ScCapabilities *out)
     return;
   }
   out->gravity = 1;
-  out->springs = 0; /* stored and measured, not yet applied */
+  out->springs = 1;
   out->implicit = 0;
   out->collision = 0;
   out->self_collision = 0;

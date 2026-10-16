@@ -59,6 +59,70 @@ int main(void)
   float xs[2] = {0, 3}, ys[2] = {0, 4}, zs[2] = {0, 0};
   check("rest length of a 3-4-5 spring", sc_dist3(xs, ys, zs, 0, 1), 5.0, 1e-6);
 
+  printf("\nsprings, against two closed forms\n");
+  {
+    /* STATIC SAG. One vertex pinned, one hanging from a spring of stiffness
+     * k. At rest the spring force balances weight, so the extension is
+     * exactly m*g/k -- no simulation detail in that answer at all. */
+    const float k = 2000.0f, m = 1.0f, L = 10.0f;
+    float px[2] = {0, 0}, py[2] = {0, 0}, pz[2] = {0, -L};
+    float qvx[2] = {0, 0}, qvy[2] = {0, 0}, qvz[2] = {0, 0};
+    float fx[2], fy[2], fz[2];
+    unsigned char pin[2] = {1, 0};
+    const int pairs[2] = {0, 1};
+    const float rest[1] = {L};
+    const float h = 1.0f / 6000.0f;
+    for (int i = 0; i < 24000; i++) { /* 4 s, damped so it settles */
+      memset(fx, 0, sizeof fx); memset(fy, 0, sizeof fy); memset(fz, 0, sizeof fz);
+      sc_spring_forces(fx, fy, fz, px, py, pz, qvx, qvy, qvz, pairs, rest, 1, k, 2.0f);
+      sc_accelerate_f(qvz, fz, pin, 1.0f / m, g, h, 0.999f, 2);
+      sc_integrate(pz, qvz, pin, h, 2);
+    }
+    check("hanging spring extension = mg/k", -pz[1] - L, (double)(m * -g / k), 1e-3);
+  }
+  {
+    /* PERIOD. No gravity, no damping: a mass on a spring oscillates at
+     * omega = sqrt(k/m), so T = 2*pi*sqrt(m/k). Measured by counting
+     * crossings rather than by trusting one sample. */
+    const float k = 2000.0f, m = 1.0f, L = 10.0f;
+    float px[2] = {0, 0}, py[2] = {0, 0}, pz[2] = {0, -L - 1.0f}; /* stretched 1 cm */
+    float qvx[2] = {0, 0}, qvy[2] = {0, 0}, qvz[2] = {0, 0};
+    float fx[2], fy[2], fz[2];
+    unsigned char pin[2] = {1, 0};
+    const int pairs[2] = {0, 1};
+    const float rest[1] = {L};
+    const float h = 1.0f / 20000.0f;
+    const int steps = 40000; /* 2 s */
+    /* COUNTING crossings quantises the answer: 2 s holds 14.23 periods, so
+     * 28 crossings are counted where 28.47 happen, and the period reads
+     * 0.1429 against a true 0.1405 -- a 1.7 % "error" that is entirely the
+     * ruler. Interpolating each crossing time instead measures the thing. */
+    int crossings = 0;
+    double t_first = 0.0, t_last = 0.0;
+    float prev = pz[1] + L;
+    for (int i = 0; i < steps; i++) {
+      memset(fx, 0, sizeof fx); memset(fy, 0, sizeof fy); memset(fz, 0, sizeof fz);
+      sc_spring_forces(fx, fy, fz, px, py, pz, qvx, qvy, qvz, pairs, rest, 1, k, 0.0f);
+      sc_accelerate_f(qvz, fz, pin, 1.0f / m, 0.0f, h, 1.0f, 2);
+      sc_integrate(pz, qvz, pin, h, 2);
+      const float cur = pz[1] + L;
+      if ((prev < 0.0f) != (cur < 0.0f)) {
+        /* linear interpolation between the two samples that straddle zero */
+        const double frac = (double)prev / ((double)prev - (double)cur);
+        const double t = ((double)i + frac) * (double)h;
+        if (crossings == 0) {
+          t_first = t;
+        }
+        t_last = t;
+        crossings++;
+      }
+      prev = cur;
+    }
+    const double measured = 2.0 * (t_last - t_first) / (double)(crossings - 1);
+    const double want = 2.0 * M_PI * sqrt(m / k);
+    check("oscillation period = 2pi sqrt(m/k)", measured, want, want * 0.001);
+  }
+
   printf("%s\n", fails ? "FAILED" : "all leaf kernels agree with their closed forms");
   return fails ? 1 : 0;
 }

@@ -1,5 +1,11 @@
 # sewcloth — the cloth solver without Blender around it
 
+**A standalone library, kept in its own repository on purpose.** It depends
+on nothing from this project: no Blender headers, no viewer, no side-car. The
+whole of it is a C99 source file, a header of leaf kernels, a public header
+and a build script. Anything that can call C or load wasm can use it, and it
+can be lifted out of `src/` and moved anywhere without carrying a tail.
+
 A second fork, with a different contract from the first.
 
 | | `src/blender-fork` | `src/sewcloth` (this) |
