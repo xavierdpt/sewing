@@ -114,6 +114,22 @@ void sc_set_thickness(ScCloth *c, float cm);
 /** 0 slides freely, 1 stops dead tangentially. */
 void sc_set_friction(ScCloth *c, float f);
 
+/** Keep the cloth off itself.
+ *
+ * Vertex against vertex through a spatial hash, not triangle against
+ * triangle: a pair closer than `distance` is pushed apart, and vertices
+ * joined by a spring are skipped because being close is their job.
+ *
+ * What that means in practice: a fold is held open by `distance`, so the
+ * cloth behaves as though it had that thickness. It does NOT stop a
+ * triangle passing through a triangle between their vertices, which is what
+ * Blender's version does. Set `distance` to about the mesh's edge length —
+ * below that, two layers can slide past each other between samples. */
+void sc_set_self_collision(ScCloth *c, int on, float distance);
+
+/** Pairs pushed apart on the last step. */
+int sc_self_contacts(const ScCloth *c);
+
 /** Vertices the last step had to push out — zero means nothing touched. */
 int sc_contacts(const ScCloth *c);
 

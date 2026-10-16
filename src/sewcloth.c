@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../include/sewcloth.h"
+#include <math.h>
 #include "kernels.h"
 
 struct ScCloth {
@@ -62,6 +63,15 @@ struct ScCloth {
   int sx, sy, sz;
   float sox, soy, soz, sspacing;
   int sample_edges;
+
+  /* Self-collision: a spatial hash rebuilt each substep, plus the adjacency
+   * that says which pairs are allowed to be close. */
+  int self_on;
+  float self_dist;
+  int self_hits;
+  int *cell_of, *sorted, *cell_start;  /* counting sort, as in the hash below */
+  int table;
+  int *adj_start, *adj;                /* neighbours of each vertex, from the springs */
 
   /* Interleaved xyz for the JS side. three.js wants xyzxyz in a
    * BufferGeometry attribute; the solver wants x[] y[] z[]. One pass per
@@ -131,6 +141,11 @@ void sc_destroy(ScCloth *c)
   free(c->bx);
   free(c->colliders);
   free(c->sdf);
+  free(c->cell_of);
+  free(c->sorted);
+  free(c->cell_start);
+  free(c->adj_start);
+  free(c->adj);
   free(c);
 }
 
@@ -421,6 +436,183 @@ float sc_deepest(const ScCloth *c)
   return c ? c->deepest : 0.0f;
 }
 
+/* Who is allowed to be close: everyone joined by a spring.
+ *
+ * Built once per spring list by counting sort -- count the degree of every
+ * vertex, prefix-sum it, then place. The same shape as the row grouping the
+ * Blender fork needed for its matrix-vector product (docs/20-fork.md step
+ * 13), and for the same reason: a list grouped by owner beats a list you
+ * have to search. */
+static int build_adjacency(ScCloth *c)
+{
+  free(c->adj_start);
+  free(c->adj);
+  c->adj_start = (int *)calloc((size_t)c->n + 1, sizeof(int));
+  c->adj = (int *)malloc((size_t)(c->nsprings ? c->nsprings : 1) * 2 * sizeof(int));
+  if (!c->adj_start || !c->adj) {
+    return 0;
+  }
+  for (int s = 0; s < c->nsprings; s++) {
+    c->adj_start[c->pairs[s * 2] + 1]++;
+    c->adj_start[c->pairs[s * 2 + 1] + 1]++;
+  }
+  for (int i = 0; i < c->n; i++) {
+    c->adj_start[i + 1] += c->adj_start[i];
+  }
+  int *cur = (int *)malloc((size_t)c->n * sizeof(int));
+  if (!cur) {
+    return 0;
+  }
+  memcpy(cur, c->adj_start, (size_t)c->n * sizeof(int));
+  for (int s = 0; s < c->nsprings; s++) {
+    const int a = c->pairs[s * 2], b = c->pairs[s * 2 + 1];
+    c->adj[cur[a]++] = b;
+    c->adj[cur[b]++] = a;
+  }
+  free(cur);
+  return 1;
+}
+
+static int is_adjacent(const ScCloth *c, int a, int b)
+{
+  for (int k = c->adj_start[a]; k < c->adj_start[a + 1]; k++) {
+    if (c->adj[k] == b) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/* The classic three-prime spatial hash. A grid would need a bounding box and
+ * would waste memory on the empty space a draped garment mostly is; a hash
+ * costs one table of fixed size however far the cloth spreads. */
+static inline int hash_cell(int ix, int iy, int iz, int table)
+{
+  unsigned int h = (unsigned int)(ix * 73856093) ^ (unsigned int)(iy * 19349663) ^
+                   (unsigned int)(iz * 83492791);
+  return (int)(h & (unsigned int)(table - 1));
+}
+
+static void resolve_self(ScCloth *c)
+{
+  const float d = c->self_dist;
+  if (d <= 0.0f || c->n < 2) {
+    return;
+  }
+  const float inv = 1.0f / d;
+
+  /* bucket every vertex, by counting sort into a hash table */
+  memset(c->cell_start, 0, sizeof(int) * (size_t)(c->table + 1));
+  for (int i = 0; i < c->n; i++) {
+    const int cell = hash_cell((int)floorf(c->x[i] * inv),
+                               (int)floorf(c->y[i] * inv),
+                               (int)floorf(c->z[i] * inv), c->table);
+    c->cell_of[i] = cell;
+    c->cell_start[cell + 1]++;
+  }
+  for (int t = 0; t < c->table; t++) {
+    c->cell_start[t + 1] += c->cell_start[t];
+  }
+  for (int i = 0; i < c->n; i++) {
+    c->sorted[c->cell_start[c->cell_of[i]]++] = i;
+  }
+  /* undo the cursor advance: start[t] must point at t's first entry again */
+  for (int t = c->table; t > 0; t--) {
+    c->cell_start[t] = c->cell_start[t - 1];
+  }
+  c->cell_start[0] = 0;
+
+  int hits = 0;
+  for (int i = 0; i < c->n; i++) {
+    const int bx = (int)floorf(c->x[i] * inv);
+    const int by = (int)floorf(c->y[i] * inv);
+    const int bz = (int)floorf(c->z[i] * inv);
+
+    for (int ox = -1; ox <= 1; ox++) {
+      for (int oy = -1; oy <= 1; oy++) {
+        for (int oz = -1; oz <= 1; oz++) {
+          const int cell = hash_cell(bx + ox, by + oy, bz + oz, c->table);
+          for (int k = c->cell_start[cell]; k < c->cell_start[cell + 1]; k++) {
+            const int j = c->sorted[k];
+            /* j > i only: every pair once, and never a vertex with itself.
+             * A hash collision can put strangers in the same bucket, which
+             * is harmless -- the distance test rejects them. */
+            if (j <= i || is_adjacent(c, i, j)) {
+              continue;
+            }
+            float dx = c->x[i] - c->x[j];
+            float dy = c->y[i] - c->y[j];
+            float dz = c->z[i] - c->z[j];
+            const float len2 = dx * dx + dy * dy + dz * dz;
+            if (len2 >= d * d || len2 < SC_TINY) {
+              continue;
+            }
+            const float len = __builtin_sqrtf(len2);
+            const float nx = dx / len, ny = dy / len, nz = dz / len;
+            const float push = d - len;
+
+            /* Split by who can move. Two free vertices take half each; if
+             * one is pinned the other takes all of it, because a pinned
+             * vertex that drifts is no longer a pin. */
+            const int fa = !c->pinned[i], fb = !c->pinned[j];
+            if (!fa && !fb) {
+              continue;
+            }
+            const float sa = fa ? (fb ? 0.5f : 1.0f) : 0.0f;
+            const float sb = fb ? (fa ? 0.5f : 1.0f) : 0.0f;
+            c->x[i] += nx * push * sa; c->y[i] += ny * push * sa; c->z[i] += nz * push * sa;
+            c->x[j] -= nx * push * sb; c->y[j] -= ny * push * sb; c->z[j] -= nz * push * sb;
+
+            /* take away the approach, leave the slide */
+            const float rv = (c->vx[i] - c->vx[j]) * nx + (c->vy[i] - c->vy[j]) * ny +
+                             (c->vz[i] - c->vz[j]) * nz;
+            if (rv < 0.0f) {
+              c->vx[i] -= rv * nx * sa; c->vy[i] -= rv * ny * sa; c->vz[i] -= rv * nz * sa;
+              c->vx[j] += rv * nx * sb; c->vy[j] += rv * ny * sb; c->vz[j] += rv * nz * sb;
+            }
+            hits++;
+          }
+        }
+      }
+    }
+  }
+  c->self_hits = hits;
+}
+
+void sc_set_self_collision(ScCloth *c, int on, float distance)
+{
+  if (!c) {
+    return;
+  }
+  c->self_on = on ? 1 : 0;
+  c->self_dist = distance > 0.0f ? distance : 0.0f;
+  if (!c->self_on) {
+    return;
+  }
+  if (!c->cell_of) {
+    int t = 16;
+    while (t < c->n * 2) {
+      t <<= 1;
+    }
+    c->table = t;
+    c->cell_of = (int *)malloc((size_t)c->n * sizeof(int));
+    c->sorted = (int *)malloc((size_t)c->n * sizeof(int));
+    c->cell_start = (int *)malloc((size_t)(t + 1) * sizeof(int));
+    if (!c->cell_of || !c->sorted || !c->cell_start) {
+      c->self_on = 0;
+      return;
+    }
+  }
+  if (!c->adj_start && !build_adjacency(c)) {
+    c->self_on = 0;
+  }
+}
+
+int sc_self_contacts(const ScCloth *c)
+{
+  return c ? c->self_hits : 0;
+}
+
 static void resolve_sdf(ScCloth *c)
 {
   float n[3], dist;
@@ -486,6 +678,10 @@ static void resolve_colliders(ScCloth *c)
 {
   c->deepest = 0.0f;
   c->contacts = 0;
+  c->self_hits = 0;
+  if (c->self_on) {
+    resolve_self(c);
+  }
   if (c->sdf) {
     resolve_sdf(c);
   }
@@ -733,5 +929,5 @@ void sc_capabilities(ScCapabilities *out)
   out->springs = 1;
   out->implicit = 1;
   out->collision = 1; /* analytic only -- see the header */
-  out->self_collision = 0;
+  out->self_collision = 1;
 }
