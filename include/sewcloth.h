@@ -79,6 +79,35 @@ int sc_add_plane(ScCloth *c, float nx, float ny, float nz, float d);
 int sc_add_sphere(ScCloth *c, float cx, float cy, float cz, float radius);
 void sc_clear_colliders(ScCloth *c);
 
+/** A sampled signed distance field: the body, or anything else.
+ *
+ * `d` is nx*ny*nz samples of signed distance, negative inside, in the order
+ * x fastest. The field is COPIED, so the caller may free its own.
+ *
+ * Why a grid rather than triangles: an SDF answers inside / how far / which
+ * way out in constant time with a continuous gradient, which is what a
+ * time-stepped solver needs. A nearest-sample-and-tangent-plane query is NOT
+ * that, and gives a normal that jumps from sample to sample.
+ *
+ * WHAT IT CANNOT DO, and the number that bounds it: this tests points. A
+ * facet spanning a bulge dips below the surface between its vertices by
+ * about L^2/8R -- 0.18 cm for 5 cm edges over a 17 cm radius. Keep the
+ * thickness above that, or pass edge midpoints too (sc_set_sample_edges).
+ */
+int sc_set_sdf(ScCloth *c,
+               const float *d,
+               int nx, int ny, int nz,
+               float ox, float oy, float oz,
+               float spacing);
+
+/** Also push out edge midpoints, not only vertices. Costs one extra sample
+ *  per spring and removes the assumption above. */
+void sc_set_sample_edges(ScCloth *c, int on);
+
+/** Deepest penetration the last step had to correct, cm. Zero means the
+ *  cloth was never inside anything. */
+float sc_deepest(const ScCloth *c);
+
 /** Separation held between cloth and collider, cm. Blender keeps the sum of
  *  two epsilons, one on each surface; this is that distance directly. */
 void sc_set_thickness(ScCloth *c, float cm);

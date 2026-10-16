@@ -55,6 +55,13 @@ struct ScCloth {
   int ncolliders, ncolliders_cap;
   float thickness, friction;
   int contacts;
+  float deepest;
+
+  /* A sampled signed distance field, owned here. */
+  float *sdf;
+  int sx, sy, sz;
+  float sox, soy, soz, sspacing;
+  int sample_edges;
 
   /* Interleaved xyz for the JS side. three.js wants xyzxyz in a
    * BufferGeometry attribute; the solver wants x[] y[] z[]. One pass per
@@ -123,6 +130,7 @@ void sc_destroy(ScCloth *c)
   free(c->blocks);
   free(c->bx);
   free(c->colliders);
+  free(c->sdf);
   free(c);
 }
 
@@ -323,8 +331,164 @@ static void implicit_substep(ScCloth *c, float h)
  * in -- which is exactly what more substeps are for, and why sc_contacts()
  * exists to say how many were touched.
  */
+/* Trilinear sample of the field, with the gradient by central difference.
+ *
+ * The gradient is taken from the INTERPOLATED field rather than from the
+ * nearest sample, so it turns smoothly as a vertex slides along a surface.
+ * A normal that hops from sample to sample makes a time-stepped solver
+ * cancel the wrong component of velocity and the drape buzzes instead of
+ * settling.
+ *
+ * Returns 0 if the point is outside the grid, where nothing can be said. */
+static int sdf_sample(const ScCloth *c, float px, float py, float pz,
+                      float *dist, float n[3])
+{
+  const float inv = 1.0f / c->sspacing;
+  const float gx = (px - c->sox) * inv;
+  const float gy = (py - c->soy) * inv;
+  const float gz = (pz - c->soz) * inv;
+  const int i = (int)gx, j = (int)gy, k = (int)gz;
+  if (i < 1 || j < 1 || k < 1 || i >= c->sx - 2 || j >= c->sy - 2 || k >= c->sz - 2) {
+    return 0;
+  }
+  const float fx = gx - (float)i, fy = gy - (float)j, fz = gz - (float)k;
+
+  #define SC_AT(a, b, cc) c->sdf[(size_t)(cc) * c->sy * c->sx + (size_t)(b) * c->sx + (a)]
+  #define SC_LERP8(ii, jj, kk, ffx, ffy, ffz) ( \
+      SC_AT(ii, jj, kk) * (1 - (ffx)) * (1 - (ffy)) * (1 - (ffz)) + \
+      SC_AT((ii) + 1, jj, kk) * (ffx) * (1 - (ffy)) * (1 - (ffz)) + \
+      SC_AT(ii, (jj) + 1, kk) * (1 - (ffx)) * (ffy) * (1 - (ffz)) + \
+      SC_AT((ii) + 1, (jj) + 1, kk) * (ffx) * (ffy) * (1 - (ffz)) + \
+      SC_AT(ii, jj, (kk) + 1) * (1 - (ffx)) * (1 - (ffy)) * (ffz) + \
+      SC_AT((ii) + 1, jj, (kk) + 1) * (ffx) * (1 - (ffy)) * (ffz) + \
+      SC_AT(ii, (jj) + 1, (kk) + 1) * (1 - (ffx)) * (ffy) * (ffz) + \
+      SC_AT((ii) + 1, (jj) + 1, (kk) + 1) * (ffx) * (ffy) * (ffz))
+
+  *dist = SC_LERP8(i, j, k, fx, fy, fz);
+
+  /* central difference on the interpolated field, half a cell either way */
+  const float hstep = 0.5f;
+  float dxp = SC_LERP8(i, j, k, fx + hstep > 1.0f ? 1.0f : fx + hstep, fy, fz);
+  float dxm = SC_LERP8(i, j, k, fx - hstep < 0.0f ? 0.0f : fx - hstep, fy, fz);
+  float dyp = SC_LERP8(i, j, k, fx, fy + hstep > 1.0f ? 1.0f : fy + hstep, fz);
+  float dym = SC_LERP8(i, j, k, fx, fy - hstep < 0.0f ? 0.0f : fy - hstep, fz);
+  float dzp = SC_LERP8(i, j, k, fx, fy, fz + hstep > 1.0f ? 1.0f : fz + hstep);
+  float dzm = SC_LERP8(i, j, k, fx, fy, fz - hstep < 0.0f ? 0.0f : fz - hstep);
+  #undef SC_LERP8
+  #undef SC_AT
+
+  n[0] = dxp - dxm;
+  n[1] = dyp - dym;
+  n[2] = dzp - dzm;
+  const float len = __builtin_sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+  if (len < SC_TINY) {
+    return 0;
+  }
+  const float ninv = 1.0f / len;
+  n[0] *= ninv; n[1] *= ninv; n[2] *= ninv;
+  return 1;
+}
+
+int sc_set_sdf(ScCloth *c, const float *d, int nx, int ny, int nz,
+               float ox, float oy, float oz, float spacing)
+{
+  if (!c || !d || nx < 4 || ny < 4 || nz < 4 || spacing <= 0.0f) {
+    return 0;
+  }
+  const size_t n = (size_t)nx * ny * nz;
+  float *copy = (float *)malloc(n * sizeof(float));
+  if (!copy) {
+    return 0;
+  }
+  memcpy(copy, d, n * sizeof(float));
+  free(c->sdf);
+  c->sdf = copy;
+  c->sx = nx; c->sy = ny; c->sz = nz;
+  c->sox = ox; c->soy = oy; c->soz = oz;
+  c->sspacing = spacing;
+  return 1;
+}
+
+void sc_set_sample_edges(ScCloth *c, int on)
+{
+  if (c) {
+    c->sample_edges = on ? 1 : 0;
+  }
+}
+
+float sc_deepest(const ScCloth *c)
+{
+  return c ? c->deepest : 0.0f;
+}
+
+static void resolve_sdf(ScCloth *c)
+{
+  float n[3], dist;
+  for (int i = 0; i < c->n; i++) {
+    if (c->pinned[i] || !sdf_sample(c, c->x[i], c->y[i], c->z[i], &dist, n)) {
+      continue;
+    }
+    const float depth = c->thickness - dist;
+    if (depth <= 0.0f) {
+      continue;
+    }
+    if (depth > c->deepest) {
+      c->deepest = depth;
+    }
+    c->x[i] += n[0] * depth;
+    c->y[i] += n[1] * depth;
+    c->z[i] += n[2] * depth;
+    const float vn = c->vx[i] * n[0] + c->vy[i] * n[1] + c->vz[i] * n[2];
+    if (vn < 0.0f) {
+      const float keep = 1.0f - c->friction;
+      c->vx[i] = (c->vx[i] - vn * n[0]) * keep;
+      c->vy[i] = (c->vy[i] - vn * n[1]) * keep;
+      c->vz[i] = (c->vz[i] - vn * n[2]) * keep;
+    }
+    c->contacts++;
+  }
+
+  if (!c->sample_edges) {
+    return;
+  }
+  /* The midpoints too: a facet spanning a bulge dips below the surface
+   * between its vertices, and testing only vertices cannot see it. Half the
+   * correction goes to each end, which is what a massless midpoint means. */
+  for (int s = 0; s < c->nsprings; s++) {
+    const int a = c->pairs[s * 2], b = c->pairs[s * 2 + 1];
+    const float mx = 0.5f * (c->x[a] + c->x[b]);
+    const float my = 0.5f * (c->y[a] + c->y[b]);
+    const float mz = 0.5f * (c->z[a] + c->z[b]);
+    if (!sdf_sample(c, mx, my, mz, &dist, n)) {
+      continue;
+    }
+    const float depth = c->thickness - dist;
+    if (depth <= 0.0f) {
+      continue;
+    }
+    if (depth > c->deepest) {
+      c->deepest = depth;
+    }
+    for (int e = 0; e < 2; e++) {
+      const int v = e ? b : a;
+      if (c->pinned[v]) {
+        continue;
+      }
+      c->x[v] += n[0] * depth;
+      c->y[v] += n[1] * depth;
+      c->z[v] += n[2] * depth;
+    }
+    c->contacts++;
+  }
+}
+
 static void resolve_colliders(ScCloth *c)
 {
+  c->deepest = 0.0f;
+  c->contacts = 0;
+  if (c->sdf) {
+    resolve_sdf(c);
+  }
   if (c->ncolliders == 0) {
     return;
   }
@@ -368,6 +532,9 @@ static void resolve_colliders(ScCloth *c)
         depth = want - len;
       }
 
+      if (depth > c->deepest) {
+        c->deepest = depth;
+      }
       c->x[i] += nx * depth;
       c->y[i] += ny * depth;
       c->z[i] += nz * depth;
@@ -387,7 +554,7 @@ static void resolve_colliders(ScCloth *c)
       touched++;
     }
   }
-  c->contacts = touched;
+  c->contacts += touched;
 }
 
 static int collider_push(ScCloth *c, int kind, float a, float b, float cc, float d)
