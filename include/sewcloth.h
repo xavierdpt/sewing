@@ -49,6 +49,13 @@ const float *sc_positions(const ScCloth *c);
 const float *sc_velocities(const ScCloth *c);
 int sc_vertex_count(const ScCloth *c);
 
+/** Backward Euler instead of explicit stepping. Unconditionally stable, so
+ *  `dt` is chosen for accuracy and contact rather than for survival. */
+void sc_set_implicit(ScCloth *c, int on);
+/** Iterations the last solve took — a solver that will not say how hard it
+ *  worked cannot be trusted when it says it converged. */
+int sc_cg_iterations(const ScCloth *c);
+
 /** Largest stable `dt` for one substep at the current stiffness and mass.
  *  Explicit integration diverges above it; choose substeps from this rather
  *  than from a number that happened to work. */

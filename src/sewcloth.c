@@ -32,6 +32,20 @@ struct ScCloth {
   float *rest;
   float *fx, *fy, *fz; /* force accumulator, one substep's worth */
 
+  /* Implicit integration. `blocks` is one symmetric 3x3 per spring; the
+   * system matrix is never assembled (see kernels.h). The rest are the
+   * conjugate gradient's working vectors, allocated once rather than per
+   * substep -- a solve happens 60+ times a second. */
+  int implicit;
+  int cg_iters;      /* iterations the last solve took, for honesty */
+  float cg_residual;
+  float *blocks;
+  float *bx, *by, *bz;
+  float *dvx, *dvy, *dvz;
+  float *rx, *ry, *rz;
+  float *px, *py, *pz;
+  float *qx, *qy, *qz;
+
   /* Interleaved xyz for the JS side. three.js wants xyzxyz in a
    * BufferGeometry attribute; the solver wants x[] y[] z[]. One pass per
    * read reconciles them, and the POINTER never moves, so the Float32Array
@@ -94,6 +108,8 @@ void sc_destroy(ScCloth *c)
   free(c->pinned);
   free(c->pairs);
   free(c->rest);
+  free(c->blocks);
+  free(c->bx);
   free(c);
 }
 
@@ -104,9 +120,11 @@ int sc_set_springs(ScCloth *c, int nsprings, const int *pairs)
   }
   free(c->pairs);
   free(c->rest);
+  free(c->blocks);
   c->pairs = (int *)malloc((size_t)nsprings * 2 * sizeof(int));
   c->rest = (float *)malloc((size_t)nsprings * sizeof(float));
-  if (!c->pairs || !c->rest) {
+  c->blocks = (float *)calloc((size_t)(nsprings ? nsprings : 1) * 9, sizeof(float));
+  if (!c->pairs || !c->rest || !c->blocks) {
     c->nsprings = 0;
     return 0;
   }
@@ -145,6 +163,156 @@ void sc_set_fabric(ScCloth *c, float mass, float tension, float damping)
   }
 }
 
+/* Allocate the conjugate gradient's workspace, once. */
+static int cg_alloc(ScCloth *c)
+{
+  if (c->bx) {
+    return 1;
+  }
+  const size_t n = (size_t)c->n;
+  float *pool = (float *)calloc(n * 15, sizeof(float));
+  if (!pool) {
+    return 0;
+  }
+  c->bx = pool;        c->by = pool + n;      c->bz = pool + n * 2;
+  c->dvx = pool + n * 3;  c->dvy = pool + n * 4;  c->dvz = pool + n * 5;
+  c->rx = pool + n * 6;   c->ry = pool + n * 7;   c->rz = pool + n * 8;
+  c->px = pool + n * 9;   c->py = pool + n * 10;  c->pz = pool + n * 11;
+  c->qx = pool + n * 12;  c->qy = pool + n * 13;  c->qz = pool + n * 14;
+  return 1;
+}
+
+/* One backward-Euler substep.
+ *
+ * Builds the right-hand side and the per-spring blocks in a single pass --
+ * both need the same u, the same length and the same stiffness, and walking
+ * the spring list twice to compute them separately would cost a second pass
+ * over memory for nothing. */
+static void implicit_substep(ScCloth *c, float h)
+{
+  const int n = c->n;
+  const float k = c->tension;
+  const float cdamp = c->tension * 0.02f;
+  const size_t fb = sizeof(float) * (size_t)n;
+
+  memset(c->fx, 0, fb); memset(c->fy, 0, fb); memset(c->fz, 0, fb);
+  memset(c->bx, 0, fb); memset(c->by, 0, fb); memset(c->bz, 0, fb);
+
+  for (int s = 0; s < c->nsprings; s++) {
+    const int i = c->pairs[s * 2], j = c->pairs[s * 2 + 1];
+    const float d[3] = {c->x[i] - c->x[j], c->y[i] - c->y[j], c->z[i] - c->z[j]};
+    const float len2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+    if (len2 < SC_TINY) {
+      memset(c->blocks + s * 9, 0, sizeof(float) * 9);
+      continue;
+    }
+    const float len = __builtin_sqrtf(len2);
+    const float inv = 1.0f / len;
+    const float ux = d[0] * inv, uy = d[1] * inv, uz = d[2] * inv;
+
+    /* the force itself, as the explicit path computes it */
+    const float dvx = c->vx[i] - c->vx[j];
+    const float dvy = c->vy[i] - c->vy[j];
+    const float dvz = c->vz[i] - c->vz[j];
+    const float along = dvx * ux + dvy * uy + dvz * uz;
+    const float f = -k * (len - c->rest[s]) - cdamp * along;
+    c->fx[i] += f * ux; c->fy[i] += f * uy; c->fz[i] += f * uz;
+    c->fx[j] -= f * ux; c->fy[j] -= f * uy; c->fz[j] -= f * uz;
+
+    sc_spring_block(c->blocks + s * 9, d, len, c->rest[s], k, cdamp, h);
+
+    /* b += h^2 dF/dx v, the term that distinguishes backward Euler from a
+     * merely stiffer explicit step. dF/dx v = -k[g(v - (v.u)u) + (v.u)u]. */
+    float g = 1.0f - c->rest[s] * inv;
+    if (g < 0.0f) {
+      g = 0.0f;
+    }
+    const float h2k = h * h * k;
+    const float cx = -h2k * (g * (dvx - along * ux) + along * ux);
+    const float cy = -h2k * (g * (dvy - along * uy) + along * uy);
+    const float cz = -h2k * (g * (dvz - along * uz) + along * uz);
+    c->bx[i] += cx; c->by[i] += cy; c->bz[i] += cz;
+    c->bx[j] -= cx; c->by[j] -= cy; c->bz[j] -= cz;
+  }
+
+  for (int i = 0; i < n; i++) {
+    c->bx[i] += h * (c->fx[i] + c->mass * c->gx);
+    c->by[i] += h * (c->fy[i] + c->mass * c->gy);
+    c->bz[i] += h * (c->fz[i] + c->mass * c->gz);
+    c->dvx[i] = 0.0f; c->dvy[i] = 0.0f; c->dvz[i] = 0.0f;
+  }
+  sc_filter(c->bx, c->by, c->bz, c->pinned, n);
+
+  /* Filtered conjugate gradient. The filter is applied to the residual and
+   * to every matrix-vector product, not to the answer at the end: a pin
+   * zeroed afterwards would mean every other vertex had solved against a
+   * constraint that moved. */
+  memcpy(c->rx, c->bx, fb); memcpy(c->ry, c->by, fb); memcpy(c->rz, c->bz, fb);
+  memcpy(c->px, c->rx, fb); memcpy(c->py, c->ry, fb); memcpy(c->pz, c->rz, fb);
+  double delta = sc_dot(c->rx, c->ry, c->rz, c->rx, c->ry, c->rz, n);
+  const double delta0 = delta;
+  const double tol = 1e-8;
+  int it = 0;
+  const int max_it = 100;
+
+  while (it < max_it && delta > tol * delta0 && delta > 1e-30) {
+    sc_matvec(c->qx, c->qy, c->qz, c->px, c->py, c->pz,
+              c->blocks, c->pairs, c->nsprings, c->mass, n);
+    sc_filter(c->qx, c->qy, c->qz, c->pinned, n);
+    const double pq = sc_dot(c->px, c->py, c->pz, c->qx, c->qy, c->qz, n);
+    if (pq <= 0.0) {
+      break; /* not positive definite: stop rather than step backwards */
+    }
+    const float alpha = (float)(delta / pq);
+    for (int i = 0; i < n; i++) {
+      c->dvx[i] += alpha * c->px[i];
+      c->dvy[i] += alpha * c->py[i];
+      c->dvz[i] += alpha * c->pz[i];
+      c->rx[i] -= alpha * c->qx[i];
+      c->ry[i] -= alpha * c->qy[i];
+      c->rz[i] -= alpha * c->qz[i];
+    }
+    const double dnew = sc_dot(c->rx, c->ry, c->rz, c->rx, c->ry, c->rz, n);
+    const float beta = (float)(dnew / delta);
+    for (int i = 0; i < n; i++) {
+      c->px[i] = c->rx[i] + beta * c->px[i];
+      c->py[i] = c->ry[i] + beta * c->py[i];
+      c->pz[i] = c->rz[i] + beta * c->pz[i];
+    }
+    delta = dnew;
+    it++;
+  }
+  c->cg_iters = it;
+  c->cg_residual = (float)(delta0 > 0.0 ? delta / delta0 : 0.0);
+
+  sc_filter(c->dvx, c->dvy, c->dvz, c->pinned, n);
+  for (int i = 0; i < n; i++) {
+    if (c->pinned[i]) {
+      c->vx[i] = 0.0f; c->vy[i] = 0.0f; c->vz[i] = 0.0f;
+      continue;
+    }
+    c->vx[i] = (c->vx[i] + c->dvx[i]) * c->damping;
+    c->vy[i] = (c->vy[i] + c->dvy[i]) * c->damping;
+    c->vz[i] = (c->vz[i] + c->dvz[i]) * c->damping;
+  }
+  sc_integrate(c->x, c->vx, c->pinned, h, n);
+  sc_integrate(c->y, c->vy, c->pinned, h, n);
+  sc_integrate(c->z, c->vz, c->pinned, h, n);
+}
+
+void sc_set_implicit(ScCloth *c, int on)
+{
+  if (!c) {
+    return;
+  }
+  c->implicit = on ? 1 : 0;
+}
+
+int sc_cg_iterations(const ScCloth *c)
+{
+  return c ? c->cg_iters : 0;
+}
+
 void sc_step(ScCloth *c, float dt, int substeps)
 {
   if (!c || substeps < 1) {
@@ -153,6 +321,16 @@ void sc_step(ScCloth *c, float dt, int substeps)
   const float h = dt / (float)substeps;
   const float inv_mass = (c->mass > 0.0f) ? 1.0f / c->mass : 0.0f;
   const size_t fbytes = sizeof(float) * (size_t)c->n;
+
+  if (c->implicit && c->nsprings > 0) {
+    if (!cg_alloc(c)) {
+      return;
+    }
+    for (int s = 0; s < substeps; s++) {
+      implicit_substep(c, h);
+    }
+    return;
+  }
 
   for (int s = 0; s < substeps; s++) {
     if (c->nsprings > 0) {
@@ -231,7 +409,7 @@ void sc_capabilities(ScCapabilities *out)
   }
   out->gravity = 1;
   out->springs = 1;
-  out->implicit = 0;
+  out->implicit = 1;
   out->collision = 0;
   out->self_collision = 0;
 }

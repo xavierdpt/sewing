@@ -32,6 +32,8 @@ const api = {
   fabric: m.cwrap('sc_set_fabric', null, ['number', 'number', 'number', 'number']),
   springs: m.cwrap('sc_set_springs', 'number', ['number', 'number', 'number']),
   maxStep: m.cwrap('sc_max_stable_step', 'number', ['number']),
+  implicit: m.cwrap('sc_set_implicit', null, ['number', 'number']),
+  cgIters: m.cwrap('sc_cg_iterations', 'number', ['number']),
 };
 
 // three vertices in a row, centimetres
@@ -128,6 +130,28 @@ const cpos = new Float32Array(m.HEAPF32.buffer, cp, 6);
 check('hanging extension = mg/k', -cpos[5] - L, (mass * 981.0) / k, 1e-3);
 check('hanging vertex has not drifted in x', cpos[3], 0, 1e-6);
 api.destroy(chain);
+
+// ---------------------------------------------------------------------------
+// Backward Euler through wasm, at a stiffness explicit stepping cannot take:
+// h_max there is 2e-3 s, so one 1/60 s step is eight times past the limit.
+const stiff = api.create(2, (() => {
+  const p = new Float32Array([0, 0, 0, 0, 0, -L]);
+  const q = m._malloc(p.byteLength); m.HEAPF32.set(p, q >> 2); return q;
+})());
+const sp = m._malloc(8);
+m.HEAP32.set(new Int32Array([0, 1]), sp >> 2);
+api.springs(stiff, 1, sp);
+m._free(sp);
+api.fabric(stiff, 1.0, 1e6, 0.99);
+api.pin(stiff, 0, 1);
+api.implicit(stiff, 1);
+for (let f = 0; f < 400; f++) api.step(stiff, 1 / 60, 1);
+const sptr = api.positions(stiff);
+const spos = new Float32Array(m.HEAPF32.buffer, sptr, 6);
+console.log(`\nimplicit at k=1e6, one substep: ${api.cgIters(stiff)} CG iterations`);
+check('stiff extension = mg/k', -spos[5] - L, 981.0 / 1e6, 1e-4);
+check('stiff solve stayed finite', Number.isFinite(spos[5]) ? 1 : 0, 1, 0);
+api.destroy(stiff);
 
 console.log(bad ? 'FAILED' : 'wasm module behaves as the header promises');
 process.exit(bad ? 1 : 0);
