@@ -47,6 +47,10 @@ static ScCloth *sheet(float z0, float span)
   sc_set_implicit(c, 1);
   sc_set_thickness(c, 0.5f);
   sc_set_friction(c, 0.3f);
+  /* This file drops things along -z onto z-facing colliders, which stopped
+   * being the default when gravity was pointed at the project's own down.
+   * Said out loud rather than inherited. */
+  sc_set_gravity(c, 0.0f, 0.0f, -981.0f);
   return c;
 }
 

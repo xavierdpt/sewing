@@ -2,6 +2,21 @@
  *
  * sewcloth -- a cloth solver that three.js can call directly.
  *
+ * IT SEWS AS OF 2026-10-17, and did not before. The name is this PROJECT's --
+ * the project is about sewing garments, and this is its solver -- and before
+ * that date it had misled a reader into assuming a sewing implementation was
+ * started here and abandoned. Nothing had been. What is here now is the
+ * dihedral hinge (sc_set_hinges) and the constant-rate stitch feed
+ * (sc_set_stitches), both taken from app/js/cloth.js, which is the
+ * implementation they are checked against. sc_capabilities() reports both.
+ *
+ * WHAT STILL CALLS THE OLD ONE. The viewer's W key sews through cloth.js
+ * until docs/19-todo.md item 1 step 5 wires it here; a library capability is
+ * not a feature until something a person presses calls it. What sews is the constant-rate feed in
+ * app/js/cloth.js, which measurably beats Blender's own sewing springs
+ * (0.024 cm against 9.2 cm) and is queued to move here -- as a constraint
+ * projection stage, not as springs. docs/19-todo.md has the design.
+ *
  * THE TOP OF A TOP-DOWN/BOTTOM-UP BUILD. This header is the contract: it is
  * written before the solver behind it exists, so that the JS side and the
  * kernels underneath can both be built and tested against something fixed.
@@ -133,6 +148,119 @@ int sc_self_contacts(const ScCloth *c);
 /** Vertices the last step had to push out — zero means nothing touched. */
 int sc_contacts(const ScCloth *c);
 
+/** Bending, as a dihedral hinge over each pair of triangles sharing an edge.
+ *
+ * NOT A SPRING, and that is the whole point. Blender's bending is a spring
+ * across the two apexes, which docs/20-fork.md section 9 measures allowing
+ * 26.6 % strain at p95; this is the constraint app/js/cloth.js uses -- the
+ * dihedral angle driven to zero with an XPBD compliance, the multiplier
+ * accumulated across a substep's sweeps so the pass cannot feed energy in.
+ *
+ * `quads` is 4 indices per hinge in the order (apex A, apex B, edge, edge),
+ * matching `cloth.js`'s own hinge tuples so the two can be compared tuple by
+ * tuple. `alphas` is the compliance per hinge, in the same units: the caller
+ * computes it from the fabric's bending length and the stencil's geometry,
+ * because that decision belongs in one place and that place already exists.
+ *
+ * Returns the number of hinges accepted, 0 on failure.
+ *
+ * Wired to nothing yet: W still sews through cloth.js. docs/19-todo.md item 1
+ * step 5 is the step that changes that, and until it lands this is a library
+ * capability with no caller -- which is why sc_capabilities() reports what it
+ * reports and the smoke test checks the two agree. */
+int sc_set_hinges(ScCloth *c, int nhinges, const int *quads, const float *alphas);
+
+/** The strain limit: how far the cloth may be pulled before it stops yielding.
+ *
+ * A HARD CEILING, not a stiffness. Springs -- including this solver's, and
+ * Blender's -- let a loaded fabric stretch as far as the load demands; woven
+ * cloth does not, and docs/20-fork.md section 9 measures Blender's own
+ * defaults allowing 26.6 % strain at p95. `max_strain` is the fabric's
+ * measured limit (a 6.1 % floor across the wovens in app/js/cloth.js's
+ * FABRICS, 25 % for jersey), applied by sweeping every spring and pulling
+ * back only those past it.
+ *
+ * `passes` is the sweep budget: the pass stops early as soon as no spring is
+ * over by more than `tol` of its rest length, so a garment that is not
+ * straining costs one sweep.
+ *
+ * WHY IT MATTERS HERE, measured: sewing the four-panel skirt through this
+ * solver without it left 34.5 % peak strain where app/js/cloth.js leaves
+ * 1.9 %, and the drape afterwards put 0.38 % of the cloth inside the body
+ * instead of 0.11 %. A seam closed by stretching the cloth to it is not a
+ * seam that will sew. */
+void sc_set_strain_limit(ScCloth *c, float max_strain, int passes, float tol);
+
+/** The worst overshoot the last step could not pull back, as a fraction of
+ *  rest length: 0 means the limit held everywhere. Reported rather than
+ *  asserted, because a limit that silently fails to converge is a number
+ *  nobody can act on. */
+float sc_strain_residual(const ScCloth *c);
+
+/** Stitches: the seams, drawn closed at a constant rate.
+ *
+ * THIS IS THE ALGORITHM THE PROJECT KEEPS, and the reason it is here rather
+ * than Blender's. Blender's sewing springs leave this project's four-panel
+ * skirt 9.2 cm open where this feed closes it to 0.024 cm (docs/16-solvers.md
+ * section 2), so what moved into wasm is this, not that.
+ *
+ * A stitch is a pair of vertices that are the same point of the garment, cut
+ * on different pieces. The constraint is to the stitch's own REST length, not
+ * to zero, and the rest is fed down at `sc_set_sew_speed` -- pulling straight
+ * to zero applies a constant force over the whole 20-40 cm of travel and
+ * accelerates the pieces the entire way, a catapult rather than a seam.
+ *
+ * Two properties carry the measurement, and both are the point:
+ *   ONE-SIDED. A thread pushes nothing: slack does nothing at all.
+ *   FORCE-LIMITED. The accumulated multiplier clamps at `max_gf` gram-force,
+ *   so a seam that cannot close SATURATES and stays open by however much it
+ *   stays open. That residual is the answer to "will this pattern sew", and
+ *   forcing the seam shut is exactly what throws it away.
+ *
+ * `rest` may be NULL, in which case each stitch starts at the gap it has.
+ * Returns the number of stitches accepted. */
+int sc_set_stitches(ScCloth *c, int nstitches, const int *pairs, const float *rest);
+
+/** Compliance, force limit in gram-force, and a 0..1 scale on the limit.
+ *  The compliance wants to be SOFTER than the cloth's own, so that when seam
+ *  and fabric disagree the seam yields and the fabric keeps its shape. */
+void sc_set_stitch_params(ScCloth *c, float alpha, float max_gf, float strength);
+
+/** Feed rate in cm/s, and how far the cloth may lag before the feed waits for
+ *  it rather than demanding more. Zero stops the feed where it is. */
+void sc_set_sew_speed(ScCloth *c, float cm_per_sec, float slack_cm);
+
+/** Put the thread in, or take it out: an unarmed stitch is one nobody has
+ *  started sewing, and it has no gap to speak of. */
+void sc_arm_stitches(ScCloth *c, int on);
+
+/** Per stitch, into a caller-provided array of at least sc_stitch_count():
+ *  the current gap in cm, and the tension in gram-force. A scalar worst case
+ *  over these is NOT a substitute -- which seam, and by how much, is the
+ *  question a fitting asks. Each returns how many were written. */
+int sc_stitch_gaps(const ScCloth *c, float *out);
+int sc_stitch_tensions(const ScCloth *c, float *out);
+/** The hardest each stitch ever had to pull, gram-force. This is the one a
+ *  seam report is built from: `sc_stitch_tensions` is the LAST substep's
+ *  pull, which is near zero whenever the cloth has caught up with the feed,
+ *  and reading that as "the tension in this seam" understates it by the whole
+ *  of the work the thread did. */
+int sc_stitch_peaks(const ScCloth *c, float *out);
+/** The rest length each stitch is currently held at, cm: what the feed has
+ *  taken up so far. A caller keeping its own stitch records in step with the
+ *  solver's needs this, not just the maximum. */
+int sc_stitch_rests(const ScCloth *c, float *out);
+int sc_stitch_count(const ScCloth *c);
+
+/** The largest rest length still to be taken up, cm: 0 when the feed is done.
+ *  `sc_is_sewing` is that, as a question. */
+float sc_feed_left(const ScCloth *c);
+int sc_is_sewing(const ScCloth *c);
+
+/** How many hinges are set, and how many sweeps each substep gives them. */
+int sc_hinge_count(const ScCloth *c);
+void sc_set_bend_sweeps(ScCloth *c, int sweeps);
+
 /** What is actually implemented, so a caller can refuse to guess. */
 typedef struct ScCapabilities {
   int gravity;    /* integrator and external forces */
@@ -140,6 +268,14 @@ typedef struct ScCapabilities {
   int implicit;   /* implicit solve rather than explicit stepping */
   int collision;  /* contact against a collider */
   int self_collision;
+  /* The two that are NOT here yet, reported rather than left to be inferred
+   * from the function list or guessed at from the name. A caller that needs
+   * either of these needs app/js/cloth.js, and the day they land here is the
+   * day these read 1. Appended at the end on purpose: a reader of the first
+   * five fields is unaffected. */
+  int bending;    /* dihedral hinges: 1 since 2026-10-17 */
+  int stitches;   /* seams drawn closed at a constant rate: 1 since 2026-10-17 */
+  int strain_limit; /* the fabric's measured ceiling on stretch: 1 since 2026-10-17 */
 } ScCapabilities;
 void sc_capabilities(ScCapabilities *out);
 

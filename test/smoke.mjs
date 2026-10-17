@@ -34,6 +34,7 @@ const api = {
   maxStep: m.cwrap('sc_max_stable_step', 'number', ['number']),
   implicit: m.cwrap('sc_set_implicit', null, ['number', 'number']),
   cgIters: m.cwrap('sc_cg_iterations', 'number', ['number']),
+  gravity: m.cwrap('sc_set_gravity', null, ['number', 'number', 'number', 'number']),
 };
 
 // three vertices in a row, centimetres
@@ -44,6 +45,11 @@ const cloth = api.create(3, inPtr);
 m._free(inPtr);
 
 api.pin(cloth, 0, 1); // vertex 0 is the waistband
+// This file falls along -z and checks z. The library's default down is -y,
+// where this project's bodies stand, so the axis is asked for explicitly
+// rather than assumed -- the assumption is what let a drape pull a skirt
+// along the body's back for weeks.
+api.gravity(cloth, 0, 0, -981);
 
 // FREE FALL MEANS NO DRAG. The default damping is 0.999 per substep, which
 // over 60 substeps costs 6 % of the velocity -- about 2 cm after one second.
@@ -54,11 +60,22 @@ api.pin(cloth, 0, 1); // vertex 0 is the waistband
 api.fabric(cloth, 1.0, 15.0, 1.0);
 
 // what it admits to being able to do
-const capPtr = m._malloc(5 * 4);
+const capPtr = m._malloc(8 * 4);
 api.caps(capPtr);
-const caps = new Int32Array(m.HEAP32.buffer, capPtr, 5);
+const caps = new Int32Array(m.HEAP32.buffer, capPtr, 8);
 console.log(`capabilities  gravity=${caps[0]} springs=${caps[1]} implicit=${caps[2]} ` +
-            `collision=${caps[3]} self=${caps[4]}`);
+            `collision=${caps[3]} self=${caps[4]} ` +
+            `bending=${caps[5]} stitches=${caps[6]} strain=${caps[7]}`
+            + '  <- all three landed 2026-10-17; W is not wired to them yet');
+// The capability has to match the library, not the wiring: bending landed
+// 2026-10-17 (test_hinge.c holds it to its gradient), stitches have not. The
+// day sc_set_stitches exists, this line is what says so out loud.
+if (caps[5] !== 1) throw new Error('bending is implemented but reports 0');
+if (caps[6] !== 1) throw new Error('the stitch feed is implemented but reports 0');
+if (caps[7] !== 1) throw new Error('the strain limit is implemented but reports 0');
+// Both halves are in the library now. What is NOT done is step 5 -- W still
+// sews through cloth.js -- and no capability flag can say that, because it is
+// a fact about the viewer, not about this module. docs/19-todo.md item 1.
 m._free(capPtr);
 
 api.step(cloth, 1.0, 60);
@@ -106,6 +123,7 @@ const hang = new Float32Array([0, 0, 0, 0, 0, -L]);
 const hp = m._malloc(hang.byteLength);
 m.HEAPF32.set(hang, hp >> 2);
 const chain = api.create(2, hp);
+api.gravity(chain, 0, 0, -981);   // this one hangs along -z too
 m._free(hp);
 
 const pairs = new Int32Array([0, 1]);
@@ -138,6 +156,7 @@ const stiff = api.create(2, (() => {
   const p = new Float32Array([0, 0, 0, 0, 0, -L]);
   const q = m._malloc(p.byteLength); m.HEAPF32.set(p, q >> 2); return q;
 })());
+api.gravity(stiff, 0, 0, -981);   // and this one
 const sp = m._malloc(8);
 m.HEAP32.set(new Int32Array([0, 1]), sp >> 2);
 api.springs(stiff, 1, sp);

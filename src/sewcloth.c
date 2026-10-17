@@ -64,6 +64,38 @@ struct ScCloth {
   float sox, soy, soz, sspacing;
   int sample_edges;
 
+  /* Bending: dihedral hinges, projected as constraints. `lambda` is the XPBD
+   * multiplier, accumulated across a substep's sweeps and reset between
+   * substeps -- without that accumulation each sweep re-applies the whole
+   * correction and the pass feeds energy in (measured in cloth.js as a
+   * cantilever that never stopped moving). */
+  int nhinges;
+  int *hinges;
+  float *hinge_alpha;
+  float *hinge_lambda;
+  int bend_sweeps;
+
+  /* The strain limit: a ceiling on how far a spring may be stretched, swept
+   * until nothing is over it. */
+  float max_strain, strain_tol, strain_residual;
+  int strain_passes;
+
+  /* Stitches: the seams, fed closed at a constant rate. Everything per-stitch
+   * is kept so the caller can ask WHICH seam is open and by how much, which is
+   * the measurement the whole phase exists to produce. */
+  int nstitches;
+  int *stitch_pairs;
+  float *stitch_rest;
+  float *stitch_lambda;
+  float *stitch_tension;
+  float *stitch_peak;
+  unsigned char *stitch_active;
+  unsigned char *stitch_feeding;
+  unsigned char *stitch_waiting;
+  unsigned char *stitch_saturated;
+  float stitch_alpha, stitch_max_gf, stitch_strength;
+  float sew_speed, sew_slack;
+
   /* Self-collision: a spatial hash rebuilt each substep, plus the adjacency
    * that says which pairs are allowed to be close. */
   int self_on;
@@ -116,9 +148,19 @@ ScCloth *sc_create(int nverts, const float *positions)
     c->z[i] = positions[i * 3 + 2];
   }
 
+  /* DOWN IS -Y, because that is where this project's bodies stand: a skirt's
+   * hem is at y = -55 and its waist at y = 0. The default used to be -Z, the
+   * convention Blender and most engines use, and the one caller that mattered
+   * never overrode it -- so every drape in the viewer pulled the cloth along
+   * the body's BACK. Measured on a welded skirt: -12.3 cm of z and +5.9 cm of
+   * y against -2.3 cm of y when it is pointed down, which is the difference
+   * between a skirt and "flat at the front with a big bump at the back".
+   *
+   * A library whose default is wrong for its only caller is a trap, so the
+   * default moved rather than the caller. */
   c->gx = 0.0f;
-  c->gy = 0.0f;
-  c->gz = -981.0f; /* centimetres, like the rest of this project */
+  c->gy = -981.0f; /* centimetres, like the rest of this project */
+  c->gz = 0.0f;
   c->mass = 1.0f;
   c->tension = 15.0f;
   c->damping = 0.999f;
@@ -139,6 +181,18 @@ void sc_destroy(ScCloth *c)
   free(c->rest);
   free(c->blocks);
   free(c->bx);
+  free(c->hinges);
+  free(c->hinge_alpha);
+  free(c->hinge_lambda);
+  free(c->stitch_pairs);
+  free(c->stitch_rest);
+  free(c->stitch_lambda);
+  free(c->stitch_tension);
+  free(c->stitch_peak);
+  free(c->stitch_active);
+  free(c->stitch_feeding);
+  free(c->stitch_waiting);
+  free(c->stitch_saturated);
   free(c->colliders);
   free(c->sdf);
   free(c->cell_of);
@@ -829,6 +883,553 @@ int sc_cg_iterations(const ScCloth *c)
   return c ? c->cg_iters : 0;
 }
 
+/**
+ * One sweep of the dihedral hinge constraint over every hinge.
+ *
+ * A line-for-line counterpart of `_solveHinges` in app/js/cloth.js, down to
+ * the sign of the gradient, because the two have to agree: the JS side's test
+ * suite checks these gradients against a numerical derivative, and a sign flip
+ * here is invisible in the algebra and unmistakable in the cloth -- it drives
+ * every fold further open instead of closing it.
+ *
+ * The rest angle is 0, i.e. flat. `h2` is the substep squared, which is what
+ * turns a compliance into a multiplier.
+ */
+static void solve_hinges(ScCloth *c, float h2)
+{
+  const float w_free = (c->mass > 0.0f) ? 1.0f / c->mass : 0.0f;
+  for (int k = 0; k < c->nhinges; k++) {
+    const int ia = c->hinges[k * 4 + 0];
+    const int ib = c->hinges[k * 4 + 1];
+    const int i1 = c->hinges[k * 4 + 2];
+    const int i2 = c->hinges[k * 4 + 3];
+    const float wa = c->pinned[ia] ? 0.0f : w_free;
+    const float wb = c->pinned[ib] ? 0.0f : w_free;
+    const float w1 = c->pinned[i1] ? 0.0f : w_free;
+    const float w2 = c->pinned[i2] ? 0.0f : w_free;
+    if (wa + wb + w1 + w2 <= 0.0f) {
+      continue;
+    }
+
+    /* the shared edge */
+    const float ex = c->x[i2] - c->x[i1];
+    const float ey = c->y[i2] - c->y[i1];
+    const float ez = c->z[i2] - c->z[i1];
+    const float elen = sqrtf(ex * ex + ey * ey + ez * ez);
+    if (elen < 1e-12f) {
+      continue;
+    }
+    const float ux = ex / elen, uy = ey / elen, uz = ez / elen;
+
+    /* face normals, oriented so that a flat pair gives theta = 0 */
+    const float a1x = c->x[ia] - c->x[i1];
+    const float a1y = c->y[ia] - c->y[i1];
+    const float a1z = c->z[ia] - c->z[i1];
+    const float b1x = c->x[ib] - c->x[i1];
+    const float b1y = c->y[ib] - c->y[i1];
+    const float b1z = c->z[ib] - c->z[i1];
+    float nax = ey * a1z - ez * a1y;
+    float nay = ez * a1x - ex * a1z;
+    float naz = ex * a1y - ey * a1x;
+    float nbx = b1y * ez - b1z * ey;
+    float nby = b1z * ex - b1x * ez;
+    float nbz = b1x * ey - b1y * ex;
+    const float nalen = sqrtf(nax * nax + nay * nay + naz * naz);
+    const float nblen = sqrtf(nbx * nbx + nby * nby + nbz * nbz);
+    if (nalen < 1e-12f || nblen < 1e-12f) {
+      continue; /* a sliver */
+    }
+    /* the triangles' heights over the shared edge: what turns a normal into
+     * an angle gradient */
+    const float hA = nalen / elen;
+    const float hB = nblen / elen;
+    nax /= nalen; nay /= nalen; naz /= nalen;
+    nbx /= nblen; nby /= nblen; nbz /= nblen;
+
+    const float cosT = nax * nbx + nay * nby + naz * nbz;
+    /* sin from the component of n_a x n_b along the edge, which carries the
+     * SIGN of the fold */
+    const float cx = nay * nbz - naz * nby;
+    const float cy = naz * nbx - nax * nbz;
+    const float cz = nax * nby - nay * nbx;
+    const float sinT = cx * ux + cy * uy + cz * uz;
+    const float C = atan2f(sinT, cosT); /* rest angle is 0 */
+    if (C == 0.0f) {
+      continue;
+    }
+
+    /* where each apex projects onto the shared edge, 0 at i1 and 1 at i2 */
+    const float ta = ((c->x[ia] - c->x[i1]) * ux + (c->y[ia] - c->y[i1]) * uy
+                      + (c->z[ia] - c->z[i1]) * uz) / elen;
+    const float tb = ((c->x[ib] - c->x[i1]) * ux + (c->y[ib] - c->y[i1]) * uy
+                      + (c->z[ib] - c->z[i1]) * uz) / elen;
+
+    const float gax = -nax / hA, gay = -nay / hA, gaz = -naz / hA;
+    const float gbx = -nbx / hB, gby = -nby / hB, gbz = -nbz / hB;
+    const float g1x = -(1.0f - ta) * gax - (1.0f - tb) * gbx;
+    const float g1y = -(1.0f - ta) * gay - (1.0f - tb) * gby;
+    const float g1z = -(1.0f - ta) * gaz - (1.0f - tb) * gbz;
+    const float g2x = -ta * gax - tb * gbx;
+    const float g2y = -ta * gay - tb * gby;
+    const float g2z = -ta * gaz - tb * gbz;
+
+    const float sum = wa * (gax * gax + gay * gay + gaz * gaz)
+                    + wb * (gbx * gbx + gby * gby + gbz * gbz)
+                    + w1 * (g1x * g1x + g1y * g1y + g1z * g1z)
+                    + w2 * (g2x * g2x + g2y * g2y + g2z * g2z);
+    if (sum < 1e-20f) {
+      continue;
+    }
+
+    const float a2 = c->hinge_alpha[k] / h2;
+    const float dlam = (-C - a2 * c->hinge_lambda[k]) / (sum + a2);
+    c->hinge_lambda[k] += dlam;
+    c->x[ia] += wa * gax * dlam; c->y[ia] += wa * gay * dlam; c->z[ia] += wa * gaz * dlam;
+    c->x[ib] += wb * gbx * dlam; c->y[ib] += wb * gby * dlam; c->z[ib] += wb * gbz * dlam;
+    c->x[i1] += w1 * g1x * dlam; c->y[i1] += w1 * g1y * dlam; c->z[i1] += w1 * g1z * dlam;
+    c->x[i2] += w2 * g2x * dlam; c->y[i2] += w2 * g2y * dlam; c->z[i2] += w2 * g2z * dlam;
+  }
+}
+
+/**
+ * One sweep of the strain limit: pull back every spring stretched past the
+ * fabric's measured limit, and report the worst overshoot left.
+ *
+ * `_clampStrain` in app/js/cloth.js, line for line. It is a projection, not a
+ * force: a woven fabric at its limit does not pull harder, it stops being
+ * longer.
+ */
+static float clamp_strain_once(ScCloth *c)
+{
+  const float w_free = (c->mass > 0.0f) ? 1.0f / c->mass : 0.0f;
+  const float lim = 1.0f + c->max_strain;
+  float worst = 0.0f;
+  for (int k = 0; k < c->nsprings; k++) {
+    const int ia = c->pairs[k * 2], ib = c->pairs[k * 2 + 1];
+    const float wa = c->pinned[ia] ? 0.0f : w_free;
+    const float wb = c->pinned[ib] ? 0.0f : w_free;
+    const float wsum = wa + wb;
+    if (wsum <= 0.0f) {
+      continue;
+    }
+    const float dx = c->x[ib] - c->x[ia];
+    const float dy = c->y[ib] - c->y[ia];
+    const float dz = c->z[ib] - c->z[ia];
+    const float L = sqrtf(dx * dx + dy * dy + dz * dz);
+    const float max = c->rest[k] * lim;
+    if (L <= max || L < 1e-12f) {
+      continue;
+    }
+    const float over = (L - max) / c->rest[k];
+    if (over > worst) {
+      worst = over;
+    }
+    const float sc = ((L - max) / L) / wsum;
+    c->x[ia] += dx * sc * wa; c->y[ia] += dy * sc * wa; c->z[ia] += dz * sc * wa;
+    c->x[ib] -= dx * sc * wb; c->y[ib] -= dy * sc * wb; c->z[ib] -= dz * sc * wb;
+  }
+  return worst;
+}
+
+/** The strain pass for one substep: sweep until nothing is over the limit, or
+ *  the budget runs out. A garment that is not straining costs one sweep. */
+static void strain_substep(ScCloth *c)
+{
+  if (c->nsprings <= 0 || c->max_strain <= 0.0f || c->strain_passes <= 0) {
+    return;
+  }
+  float worst = 0.0f;
+  for (int k = 0; k < c->strain_passes; k++) {
+    worst = clamp_strain_once(c);
+    if (worst <= c->strain_tol) {
+      break;
+    }
+  }
+  c->strain_residual = worst;
+}
+
+void sc_set_strain_limit(ScCloth *c, float max_strain, int passes, float tol)
+{
+  if (!c) {
+    return;
+  }
+  c->max_strain = (max_strain > 0.0f) ? max_strain : 0.0f;
+  c->strain_passes = (passes > 0) ? passes : 0;
+  c->strain_tol = (tol > 0.0f) ? tol : 1e-4f;
+}
+
+float sc_strain_residual(const ScCloth *c)
+{
+  return c ? c->strain_residual : 0.0f;
+}
+
+/* Gram-force to the multiplier units XPBD works in: lambda = force * h^2,
+ * and a gram-force is G g*cm/s^2. The same conversion app/js/cloth.js does,
+ * and the reason the force limit is a force rather than a tuning number. */
+#define SC_G 981.0f
+
+/**
+ * One sweep of the stitch constraint: a one-sided, force-limited distance
+ * constraint to each stitch's own rest length.
+ *
+ * The counterpart of `_solveStitches` in app/js/cloth.js, including the two
+ * things that are easy to get subtly wrong:
+ *   - the saturation test is on the ACCUMULATED multiplier, not on the
+ *     increment, or the force limit would scale with the sweep count instead
+ *     of being a force;
+ *   - `C <= 0` returns immediately, because a thread pushes nothing.
+ */
+static void solve_stitches(ScCloth *c, float h2)
+{
+  if (c->nstitches <= 0) {
+    return;
+  }
+  const float w_free = (c->mass > 0.0f) ? 1.0f / c->mass : 0.0f;
+  const float k = (c->stitch_strength < 0.0f) ? 0.0f
+                : (c->stitch_strength > 1.0f) ? 1.0f : c->stitch_strength;
+  const float lam_base = c->stitch_max_gf * SC_G * h2 * k;
+  const float aT = c->stitch_alpha / h2;
+  for (int s = 0; s < c->nstitches; s++) {
+    if (!c->stitch_active[s]) {
+      continue;
+    }
+    if (lam_base <= 0.0f) {
+      continue;
+    }
+    const int ia = c->stitch_pairs[s * 2], ib = c->stitch_pairs[s * 2 + 1];
+    const float wa = c->pinned[ia] ? 0.0f : w_free;
+    const float wb = c->pinned[ib] ? 0.0f : w_free;
+    const float wsum = wa + wb;
+    if (wsum <= 0.0f) {
+      continue;
+    }
+    const float dx = c->x[ib] - c->x[ia];
+    const float dy = c->y[ib] - c->y[ia];
+    const float dz = c->z[ib] - c->z[ia];
+    const float L = sqrtf(dx * dx + dy * dy + dz * dz);
+    if (L < 1e-12f) {
+      continue;
+    }
+    const float C = L - c->stitch_rest[s];
+    if (C <= 0.0f) {
+      continue; /* slack: a thread pushes nothing */
+    }
+    float dl = -C / (wsum + aT);
+    if (c->stitch_lambda[s] + dl < -lam_base) {
+      dl = -lam_base - c->stitch_lambda[s];
+    }
+    if (dl >= 0.0f) {
+      c->stitch_saturated[s] = 1;
+      continue;
+    }
+    c->stitch_lambda[s] += dl;
+    const float sc = dl / L;
+    c->x[ia] -= dx * sc * wa; c->y[ia] -= dy * sc * wa; c->z[ia] -= dz * sc * wa;
+    c->x[ib] += dx * sc * wb; c->y[ib] += dy * sc * wb; c->z[ib] += dz * sc * wb;
+  }
+}
+
+/** Read the tension each stitch pulled with this substep, then clear the
+ *  multiplier for the next one. The peak is kept because the question "how
+ *  hard did this seam ever have to pull" outlives the substep it happened in. */
+static void read_stitch_tensions(ScCloth *c, float h2)
+{
+  const float k = (c->stitch_strength < 0.0f) ? 0.0f
+                : (c->stitch_strength > 1.0f) ? 1.0f : c->stitch_strength;
+  const float lam_max = c->stitch_max_gf * SC_G * h2 * k;
+  for (int s = 0; s < c->nstitches; s++) {
+    if (!c->stitch_active[s]) {
+      c->stitch_tension[s] = 0.0f;
+      c->stitch_lambda[s] = 0.0f;
+      c->stitch_saturated[s] = 0;
+      continue;
+    }
+    const float t = fabsf(c->stitch_lambda[s]) / (h2 * SC_G);
+    c->stitch_tension[s] = t;
+    if (t > c->stitch_peak[s]) {
+      c->stitch_peak[s] = t;
+    }
+    c->stitch_saturated[s] = (lam_max > 0.0f
+                              && fabsf(c->stitch_lambda[s]) >= lam_max * 0.995f);
+    c->stitch_lambda[s] = 0.0f;
+  }
+}
+
+/** The stitch pass for one substep. */
+static void stitch_substep(ScCloth *c, float h)
+{
+  if (c->nstitches <= 0) {
+    return;
+  }
+  const float h2 = h * h;
+  memset(c->stitch_lambda, 0, (size_t)c->nstitches * sizeof(float));
+  solve_stitches(c, h2);
+  read_stitch_tensions(c, h2);
+}
+
+/**
+ * Feed the rest lengths down, once per FRAME rather than once per substep --
+ * the feed is a rate in cm of thread per second, not per solver iteration.
+ *
+ * A stitch whose cloth has not kept up waits rather than demanding more. That
+ * is what makes the gap a measurement: the feed never runs away from the
+ * fabric and then reports a number that is really about the thread.
+ */
+static void feed_stitches(ScCloth *c, float dt)
+{
+  if (c->nstitches <= 0 || c->sew_speed <= 0.0f) {
+    return;
+  }
+  const float step = c->sew_speed * dt;
+  for (int s = 0; s < c->nstitches; s++) {
+    if (!c->stitch_active[s] || !c->stitch_feeding[s]) {
+      continue;
+    }
+    if (c->stitch_rest[s] <= 0.0f) {
+      c->stitch_rest[s] = 0.0f;
+      c->stitch_feeding[s] = 0;
+      continue;
+    }
+    const int ia = c->stitch_pairs[s * 2], ib = c->stitch_pairs[s * 2 + 1];
+    const float gap = sc_dist3(c->x, c->y, c->z, ia, ib);
+    if (gap - c->stitch_rest[s] > c->sew_slack) {
+      c->stitch_waiting[s] = 1;
+      continue;
+    }
+    c->stitch_waiting[s] = 0;
+    c->stitch_rest[s] -= step;
+    /* Snap, rather than crawl: 120 subtractions of 0.0833 leave 2e-6 cm of
+     * float residue, and a rest length that never quite reaches zero is a
+     * stitch that never stops feeding and a pass that never ends. A ten
+     * thousandth of a centimetre is four orders below the weld tolerance. */
+    if (c->stitch_rest[s] < 1e-4f) {
+      c->stitch_rest[s] = 0.0f;
+      c->stitch_feeding[s] = 0;
+    }
+  }
+}
+
+int sc_set_stitches(ScCloth *c, int nstitches, const int *pairs, const float *rest)
+{
+  if (!c || nstitches < 0) {
+    return 0;
+  }
+  free(c->stitch_pairs); free(c->stitch_rest); free(c->stitch_lambda);
+  free(c->stitch_tension); free(c->stitch_peak); free(c->stitch_active);
+  free(c->stitch_feeding); free(c->stitch_waiting); free(c->stitch_saturated);
+  c->stitch_pairs = NULL; c->stitch_rest = NULL; c->stitch_lambda = NULL;
+  c->stitch_tension = NULL; c->stitch_peak = NULL; c->stitch_active = NULL;
+  c->stitch_feeding = NULL; c->stitch_waiting = NULL; c->stitch_saturated = NULL;
+  c->nstitches = 0;
+  if (nstitches == 0) {
+    return 0;
+  }
+  c->stitch_pairs = (int *)malloc((size_t)nstitches * 2 * sizeof(int));
+  c->stitch_rest = (float *)malloc((size_t)nstitches * sizeof(float));
+  c->stitch_lambda = (float *)calloc((size_t)nstitches, sizeof(float));
+  c->stitch_tension = (float *)calloc((size_t)nstitches, sizeof(float));
+  c->stitch_peak = (float *)calloc((size_t)nstitches, sizeof(float));
+  c->stitch_active = (unsigned char *)calloc((size_t)nstitches, 1);
+  c->stitch_feeding = (unsigned char *)calloc((size_t)nstitches, 1);
+  c->stitch_waiting = (unsigned char *)calloc((size_t)nstitches, 1);
+  c->stitch_saturated = (unsigned char *)calloc((size_t)nstitches, 1);
+  if (!c->stitch_pairs || !c->stitch_rest || !c->stitch_lambda || !c->stitch_tension
+      || !c->stitch_peak || !c->stitch_active || !c->stitch_feeding
+      || !c->stitch_waiting || !c->stitch_saturated) {
+    return 0;
+  }
+  memcpy(c->stitch_pairs, pairs, (size_t)nstitches * 2 * sizeof(int));
+  for (int s = 0; s < nstitches; s++) {
+    /* The gap it has, unless the caller says otherwise: a stitch's rest is
+     * where the sewing starts from, and that is the garment as arranged. */
+    c->stitch_rest[s] = rest ? rest[s]
+      : sc_dist3(c->x, c->y, c->z, pairs[s * 2], pairs[s * 2 + 1]);
+  }
+  c->nstitches = nstitches;
+  if (c->stitch_max_gf <= 0.0f) {
+    c->stitch_max_gf = 250.0f;   /* a sewing thread's order, not a free parameter */
+  }
+  if (c->stitch_strength <= 0.0f) {
+    c->stitch_strength = 1.0f;
+  }
+  if (c->stitch_alpha <= 0.0f) {
+    c->stitch_alpha = 1e-7f;
+  }
+  if (c->sew_slack <= 0.0f) {
+    c->sew_slack = 0.5f;
+  }
+  return nstitches;
+}
+
+void sc_set_stitch_params(ScCloth *c, float alpha, float max_gf, float strength)
+{
+  if (!c) {
+    return;
+  }
+  c->stitch_alpha = (alpha > 0.0f) ? alpha : 1e-9f;
+  c->stitch_max_gf = (max_gf >= 0.0f) ? max_gf : 0.0f;
+  c->stitch_strength = (strength < 0.0f) ? 0.0f : (strength > 1.0f) ? 1.0f : strength;
+}
+
+void sc_set_sew_speed(ScCloth *c, float cm_per_sec, float slack_cm)
+{
+  if (!c) {
+    return;
+  }
+  c->sew_speed = (cm_per_sec > 0.0f) ? cm_per_sec : 0.0f;
+  c->sew_slack = (slack_cm > 0.0f) ? slack_cm : 0.5f;
+}
+
+void sc_arm_stitches(ScCloth *c, int on)
+{
+  if (!c) {
+    return;
+  }
+  for (int s = 0; s < c->nstitches; s++) {
+    c->stitch_active[s] = on ? 1 : 0;
+    c->stitch_feeding[s] = on ? 1 : 0;
+  }
+}
+
+int sc_stitch_gaps(const ScCloth *c, float *out)
+{
+  if (!c || !out) {
+    return 0;
+  }
+  for (int s = 0; s < c->nstitches; s++) {
+    out[s] = sc_dist3(c->x, c->y, c->z,
+                      c->stitch_pairs[s * 2], c->stitch_pairs[s * 2 + 1]);
+  }
+  return c->nstitches;
+}
+
+int sc_stitch_tensions(const ScCloth *c, float *out)
+{
+  if (!c || !out) {
+    return 0;
+  }
+  memcpy(out, c->stitch_tension, (size_t)c->nstitches * sizeof(float));
+  return c->nstitches;
+}
+
+int sc_stitch_rests(const ScCloth *c, float *out)
+{
+  if (!c || !out) {
+    return 0;
+  }
+  memcpy(out, c->stitch_rest, (size_t)c->nstitches * sizeof(float));
+  return c->nstitches;
+}
+
+int sc_stitch_peaks(const ScCloth *c, float *out)
+{
+  if (!c || !out) {
+    return 0;
+  }
+  memcpy(out, c->stitch_peak, (size_t)c->nstitches * sizeof(float));
+  return c->nstitches;
+}
+
+int sc_stitch_count(const ScCloth *c)
+{
+  return c ? c->nstitches : 0;
+}
+
+float sc_feed_left(const ScCloth *c)
+{
+  float m = 0.0f;
+  if (!c) {
+    return 0.0f;
+  }
+  for (int s = 0; s < c->nstitches; s++) {
+    if (c->stitch_active[s] && c->stitch_rest[s] > m) {
+      m = c->stitch_rest[s];
+    }
+  }
+  return m;
+}
+
+int sc_is_sewing(const ScCloth *c)
+{
+  /* Thread still to take up AND a rate to take it up with. The second half
+   * matters: app/js/cloth.js answers this from the remaining feed alone, so a
+   * pass with the speed turned down to nothing still called itself sewing and
+   * the caller waited for something that was never going to happen. Here a
+   * stopped feed is not sewing, which is also what makes a stalled pass
+   * visible without a detector watching it from outside. */
+  if (!c || c->sew_speed <= 0.0f) {
+    return 0;
+  }
+  for (int s = 0; s < c->nstitches; s++) {
+    if (c->stitch_active[s] && c->stitch_feeding[s] && c->stitch_rest[s] > 0.0f) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/** The hinge pass for one substep: lambdas start at zero, then `bend_sweeps`
+ *  sweeps accumulate into them. */
+static void bend_substep(ScCloth *c, float h)
+{
+  if (c->nhinges <= 0 || c->bend_sweeps <= 0) {
+    return;
+  }
+  memset(c->hinge_lambda, 0, (size_t)c->nhinges * sizeof(float));
+  const float h2 = h * h;
+  for (int sweep = 0; sweep < c->bend_sweeps; sweep++) {
+    solve_hinges(c, h2);
+  }
+}
+
+int sc_set_hinges(ScCloth *c, int nhinges, const int *quads, const float *alphas)
+{
+  if (!c || nhinges < 0) {
+    return 0;
+  }
+  free(c->hinges);
+  free(c->hinge_alpha);
+  free(c->hinge_lambda);
+  c->hinges = NULL;
+  c->hinge_alpha = NULL;
+  c->hinge_lambda = NULL;
+  c->nhinges = 0;
+  if (nhinges == 0) {
+    return 0;
+  }
+  c->hinges = (int *)malloc((size_t)nhinges * 4 * sizeof(int));
+  c->hinge_alpha = (float *)malloc((size_t)nhinges * sizeof(float));
+  c->hinge_lambda = (float *)calloc((size_t)nhinges, sizeof(float));
+  if (!c->hinges || !c->hinge_alpha || !c->hinge_lambda) {
+    return 0;
+  }
+  memcpy(c->hinges, quads, (size_t)nhinges * 4 * sizeof(int));
+  for (int k = 0; k < nhinges; k++) {
+    /* A compliance of exactly zero is an infinitely stiff hinge, which in
+     * XPBD divides by nothing and in cloth behaves like sheet metal. The
+     * caller is expected to pass a real one; this only refuses to divide. */
+    const float a = alphas ? alphas[k] : 0.0f;
+    c->hinge_alpha[k] = (a > 0.0f) ? a : 1e-9f;
+  }
+  c->nhinges = nhinges;
+  if (c->bend_sweeps <= 0) {
+    c->bend_sweeps = 8;
+  }
+  return nhinges;
+}
+
+int sc_hinge_count(const ScCloth *c)
+{
+  return c ? c->nhinges : 0;
+}
+
+void sc_set_bend_sweeps(ScCloth *c, int sweeps)
+{
+  if (c) {
+    c->bend_sweeps = (sweeps < 0) ? 0 : sweeps;
+  }
+}
+
 void sc_step(ScCloth *c, float dt, int substeps)
 {
   if (!c || substeps < 1) {
@@ -838,12 +1439,26 @@ void sc_step(ScCloth *c, float dt, int substeps)
   const float inv_mass = (c->mass > 0.0f) ? 1.0f / c->mass : 0.0f;
   const size_t fbytes = sizeof(float) * (size_t)c->n;
 
+  /* The thread is fed once per FRAME: it is cm of thread per second, not per
+   * solver iteration. Feeding per substep would multiply the sewing speed by
+   * the substep count and make "4 cm/s" mean nothing. */
+  feed_stitches(c, dt);
+
   if (c->implicit && c->nsprings > 0) {
     if (!cg_alloc(c)) {
       return;
     }
     for (int s = 0; s < substeps; s++) {
       implicit_substep(c, h);
+      /* Bending projects positions AFTER they are integrated and BEFORE
+       * contact, the same order app/js/cloth.js uses: a fold resolved after
+       * the body has pushed the cloth out would push it back in. */
+      bend_substep(c, h);
+      stitch_substep(c, h);
+      /* The limit gets the last word before contact: a seam that closed by
+       * stretching the cloth is pulled back here, which is what makes the
+       * residual gap the measurement rather than the fabric's length. */
+      strain_substep(c);
       resolve_colliders(c);
     }
     return;
@@ -881,6 +1496,9 @@ void sc_step(ScCloth *c, float dt, int substeps)
     sc_integrate(c->x, c->vx, c->pinned, h, c->n);
     sc_integrate(c->y, c->vy, c->pinned, h, c->n);
     sc_integrate(c->z, c->vz, c->pinned, h, c->n);
+    bend_substep(c, h);
+    stitch_substep(c, h);
+    strain_substep(c);
     resolve_colliders(c);
   }
 }
@@ -930,4 +1548,9 @@ void sc_capabilities(ScCapabilities *out)
   out->implicit = 1;
   out->collision = 1; /* analytic only -- see the header */
   out->self_collision = 1;
+  /* Honest about the holes, which is what this function is for: nothing in
+   * this file bends cloth or sews it. See the header. */
+  out->bending = 1;  /* sc_set_hinges, 2026-10-17 */
+  out->stitches = 1; /* sc_set_stitches, 2026-10-17 */
+  out->strain_limit = 1; /* sc_set_strain_limit, 2026-10-17 */
 }

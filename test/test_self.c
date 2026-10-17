@@ -36,6 +36,9 @@ static ScCloth *sheet(void)
   sc_set_implicit(cl, 1);
   sc_set_thickness(cl, 0.3f);
   sc_set_friction(cl, 0.3f);
+  /* Drops along -z onto z-facing colliders, which stopped being the default
+   * when gravity was pointed at the project's own down (-y). */
+  sc_set_gravity(cl, 0.0f, 0.0f, -981.0f);
   sc_add_sphere(cl, 0, 0, 0, 4.0f);     /* small, so the sides fold down past it */
   sc_add_plane(cl, 0, 0, 1, -8.0f);     /* and land in a heap on the floor */
   return cl;

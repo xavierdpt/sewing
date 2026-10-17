@@ -21,6 +21,11 @@ static ScCloth *hanging(float L, float mass, float k, int implicit)
   sc_set_fabric(c, mass, k, 0.99f);
   sc_set_pinned(c, 0, 1);
   sc_set_implicit(c, implicit);
+  /* These hang their mass along -z, which stopped being the default when
+   * sewcloth's gravity was pointed at the project's own down (-y). Stated
+   * here rather than inherited: a test that depends on a default is a test
+   * that breaks when the default is corrected. */
+  sc_set_gravity(c, 0.0f, 0.0f, -981.0f);
   return c;
 }
 
