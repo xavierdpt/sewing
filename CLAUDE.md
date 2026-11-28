@@ -86,14 +86,9 @@ repository that already exists.
 - Report every node created or changed by its full path from the root and its
   id, so it can be found in the tree's browser.
 - The tree is at `docs/knowledge.db` and **is committed**: it is knowledge, not
-  a cache. Its `-wal` and `-shm` side-files are not. **So checkpoint before
-  committing it**, or the commit carries the tree as it was: the MCP server
-  holds its connection open all session, SQLite leaves the new pages in the
-  `-wal`, and `git status` says the database is unmodified while two new nodes
-  exist. `sqlite3 docs/knowledge.db 'PRAGMA wal_checkpoint(TRUNCATE);'` — it
-  writes no content, so it is not the raw SQL the rule above forbids — and
-  then prove it: copy the `.db` **alone** somewhere and read it with
-  `KT_DB=<copy> node kt/bin/kt.js get_tree`, which is what a clone sees.
+  a cache. Its `-wal` and `-shm` side-files are not. `kt` checkpoints after
+  every write, so the committed file is whole and there is no step to remember
+  — a manual pragma answers `0|0|0` because the log is already empty.
   `todos/tree-commit-spec.md`.
 - The tree's own read-only browser — **not** the garment viewer `app/`, which
   has its own pair of images in `docker/app/` — runs **in docker**, so a
@@ -364,6 +359,8 @@ they are the point.
 ## 14. Always commit on the main branch.
 
 ## 15. A rule is one line.
+
+## 16. Edit the knowledge tree only through the MCP server.
 
 ## Commands
 
