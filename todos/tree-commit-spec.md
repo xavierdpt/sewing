@@ -90,5 +90,14 @@ items 1 and 2: criterion 1 at **15** nodes in the file alone (14 at the first
 checkpoint, 15 after the node this work wrote), criterion 2 with `kt check`
 `problems: []` and `kt_get_node 15` answering through the server afterwards,
 criterion 3 with `docs/knowledge.db` modified in `git status`, criterion 4 by
-`CLAUDE.md` rule 0 and node 16. Item 3, the automatic checkpoint in `kt/`,
-stays open as a proposal.
+`CLAUDE.md` rule 0 and node 16.
+
+**Item 3, the automatic checkpoint in `kt/`, is done too** — `_checkpoint()`
+in `kt/server/db.js`, called from `tx()` and from `close()`, so every write
+folds its pages into the main file as it commits. This paragraph said it
+"stays open as a proposal" until 2026-11-28, contradicting this document's own
+§3.2 and `tree-commit-todo.md` item 3, which is marked done; corrected when
+the user asked whether the cloning issue was not already fixed. The
+consequence worth stating: a manual `PRAGMA wal_checkpoint` now always returns
+`0|0|0` because there is never anything left to flush, and copying the `.db`
+alone to prove a commit is belt-and-braces rather than the procedure.
