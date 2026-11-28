@@ -269,16 +269,28 @@ build image, not taken from the committed `app/wasm/` — measured byte-identica
 on 2026-11-26. `docker/knowledge-tree/` is a *different* pair of images, for the
 knowledge tree's own browser on `:3001`, and serves none of this.
 
-Keys, read off the handler at `app/js/main.js:3332` rather than off the help strip —
+Keys, read off the handler at `app/js/main.js:3478` rather than off the help strip —
 which is wrong about `T`, recorded as an open item in
 [19-todo.md](../todos/19-todo.md):
 
-`R` rebuild · `space` relax 20, or play/pause once a simulation exists ·
-`Q` requantise · `S` settle · `G` grow · `E` export OBJ · `P` print the pattern ·
+`space` play/pause, or relax 20 where there is no simulation · `E` export OBJ · `P` print the pattern ·
 `I` import a pattern · `T` open the **cutting table** · `U` undo a table edit ·
 `D` drop test · `A` accordion drop · `K` draft and hang a skirt ·
 `J` lay the pieces out · `W` sew / stop the seams ·
-`C` cycle colour mode (angle defect / seam strain / tile type / plain).
+`C` cycle colour mode (defect / strain / fit / plain).
+
+`R` rebuild, `Q` requantise, `S` settle and `G` grow were listed here until
+2026-11-28; they belonged to the tiled shell and went with the standard-triangle
+library ([tile-library-spec.md](../todos/tile-library-spec.md)).
+**`space` means one of two things**: the handler reads `if (sim) playing = !playing; else doRelax(20)`,
+so it relaxes exactly where there is a mesh and no simulation — the
+`try the current pattern on` button and **I**, which sew and drape a pattern
+geometrically and build no `Cloth`. Measured 2026-11-28 by driving the served
+page: there `space` moved the garment 2.54 cm; with a skirt hanging, which does
+have a simulation, it moved it 0.0000 cm and paused the cloth instead; on a page
+with nothing in it, it does nothing, since `doRelax` returns at once without an
+assembly. The key is hard-coded to 20 sweeps, so it also ignores `iters`, which
+the panel's own `relax` button honours.
 
 **While pieces are laid out for arranging, a different map is in force** and takes
 the key first (`arrangeKey`): `A` select all · `N` select none · `G` select adjacent ·
@@ -290,9 +302,14 @@ The controls live in a menubar of floating dialogs and, still, one lil-gui panel
 [17-interface.md](17-interface.md), which also carries how much of that migration is
 done. The body left the panel on 2026-11-27: the measurements, the shape and
 asymmetry fields, the poses and the limbs are five dialogs under a `body ▾` menu
-([body-dialog-spec.md](../todos/body-dialog-spec.md)). The panel still exposes module
-size, ease, and every solver weight. `asm`, `torso`, `relax`, `quantize`, `settle` and `LIBRARY`
-are on `globalThis` for console work.
+([body-dialog-spec.md](../todos/body-dialog-spec.md)). `fit (static, no physics)`
+followed on 2026-11-28, as a single `fit` entry rather than a menu, since it has no
+subfolders ([fit-dialog-spec.md](../todos/fit-dialog-spec.md)); the bar reads
+`(unsaved) · body ▾ · fit · files · cloth · tests ▾` and seven sections are left in
+the panel. The panel still exposes ease and every solver weight. `asm`, `sim`, `garment`, `torso`, `params`,
+`relax` and `buildGridShell` are on `globalThis` for console work — `asm`, `sim` and
+`garment` through getters, so they are live rather than a snapshot. `quantize`,
+`settle` and `LIBRARY` were there until 2026-11-28 and went with the tile library.
 
 **No control in the page answers into the console any more.** Thirteen did — ten of
 them rows whose whole effect was a `console.table`, plus the body's three — and all

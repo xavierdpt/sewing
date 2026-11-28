@@ -111,12 +111,13 @@ person at the screen can see.
 
 ## What is on the bar so far
 
-Four entries over ten dialogs, read off the running page rather than off
-the source — `(unsaved) · body ▾ · files · cloth · tests ▾`:
+Five entries over eleven dialogs, read off the running page rather than off
+the source — `(unsaved) · body ▾ · fit · files · cloth · tests ▾`:
 
 | entry | dialog title | what it holds |
 |---|---|---|
 | **body ▾** | *a menu* | → **size and units** (the size chart, the unit, `reframe the view`), **measurements** (titled `measurements (cm)`, 17 sliders + the nested breadth-and-depth 4), **shape**, **asymmetry**, **arms, legs and poses** |
+| **fit** | fit (static, no physics) | the static fit onto the body: nine rows, `relax` and the eight numbers it reads ([fit-dialog-spec.md](../todos/fit-dialog-spec.md)) |
 | **files** | save and load | the dress form and the pattern, the SVG, the OBJ (docs/14-editing.md §5) |
 | **cloth** | cloth | the fabric parameters every test draws on |
 | **tests ▾** | *a menu* | → **disc** (the disc with a hole), **accordion** (the pleated strip), **drape (Cusick)** (the drape coefficient), **cantilever (Peirce)** (bending length) |
@@ -153,20 +154,22 @@ python3 tools/viewshot.py bar.png --clear-ui-state \
 
 ## Migrating the rest
 
-**Eight sections are still in the single panel** — the shape this document
+**Seven sections are still in the single panel** — the shape this document
 opens by calling the problem. Measured the same way, reading
 `.lil-gui.autoPlace > .children > .lil-gui > .title` (the `.root` selector
 also catches the folders *inside* the dialogs, which is how the first reading
-of this counted one too many), 2026-11-28:
+of this counted one too many), 2026-11-28, on the repository copy and on the
+served container, which returned the same seven:
 
-> fit (static, no physics) · pattern · try a pattern on ·
+> pattern · try a pattern on ·
 > flare and gathers -- pattern pieces assembled ·
 > sewing by hand -- select, move, sew · the drape -- in this page, in wasm ·
 > the cutting table -- edit the pieces · view
 
-So **5 of the 15 original sections have moved** — the two drop tests, the
-cloth they share, save/load, which is the testing corner, and `body`, the
-first of the garment-making ones, 2026-11-27 — and one dialog
+So **6 of the 15 original sections have moved** — the two drop tests, the
+cloth they share, save/load, which is the testing corner, and then the first
+two of the garment-making ones: `body` on 2026-11-27 and `fit (static, no
+physics)` on 2026-11-28 — and one dialog
 was born on the bar rather than migrated to it: `drape (Cusick)`, added
 2026-10-17 with the instrument behind it.
 
@@ -174,11 +177,22 @@ was born on the bar rather than migrated to it: `drape (Cusick)`, added
 2026-11-28: `shell (step two)` and `explicit joining`, which drove the
 standard-triangle library ([tile-library-spec.md](../todos/tile-library-spec.md)).
 `covers`, `ease`, `vLo` and `vHi` moved out of the first into `pattern`,
-which is what they always drove. So: ten dialogs, eight sections still in the
-panel, and the count fell for a reason this document had not anticipated —
+which is what they always drove. So: eleven dialogs, seven sections still in
+the panel, and the count fell for a reason this document had not anticipated —
 a section can also stop existing.
 
-Everything a person uses to *make a garment* is still in the panel. The queue
+`fit` is the first section to move as a **straight substitution**: it has no
+subfolders to become menu entries the way `body`'s five did, and `fFit` is
+named on nine consecutive lines of `main.js` and nowhere else in the
+repository, so `gui.addFolder` became `dialogGUI` and nothing else changed.
+The user asked for it *"similar to files or cloth"* — a single bar entry —
+and the word they used for the floating window was *modal*, which a `Dialog`
+is not and must not become: not blocking the page behind it is the whole
+reason these exist. Its title keeps the parenthesis the folder carried, since
+`fit` alone would read as physics; measured in the page, the title draws
+227.5 px in a 357 px bar, so nothing clips.
+
+Everything else a person uses to *make a garment* is still in the panel. The queue
 for the rest is in [19-todo.md](../todos/19-todo.md), which also records the thing to
 avoid repeating: `drape (Cusick)` was wired up, measured correctly, and
 dropped its specimen **off the edge of the screen**, because `frameScene(true)`
@@ -281,12 +295,12 @@ a constant where a reading of the program's own state belongs. They are
 written down here rather than fixed in passing, because each is a change to
 `main.js` and wants the gate:
 
-* **`app/index.html:109` advertises `T try on`.** `main.js:3345` binds `t` to
+* **`app/index.html:109` advertises `T try on`.** `main.js:3495` binds `t` to
   `openTable()`; try-on is reachable only from the panel's *try a pattern on*
   folder. The help strip is wrong about a key someone presses — rule 9's
   failure in its purest form, on the one line of the page whose whole job is
   to say what the keys do. Check the rest of that strip against the handler at
-  `main.js:3323` while fixing it, not just this entry.
-* **`main.js:2331` titles the lil-gui panel `'bodice'`.** The same word the
+  `main.js:3478` while fixing it, not just this entry.
+* **`main.js:2443` titles the lil-gui panel `'bodice'`.** The same word the
   menubar stopped claiming, one panel over, and wrong for the same reason:
   `params.garment` also offers `skirt`, `dress`, `torso` and `full`.

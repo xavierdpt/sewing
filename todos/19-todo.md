@@ -314,24 +314,34 @@ they are on top because this document puts the newest there, not because they
 outrank the pattern-editor six below.
 
 - [ ] **Eleven of the fifteen sections are still in the single panel.**
-      **Ten, since 2026-11-27**: `body` moved, as a `body ▾` menu over five
-      dialogs — its four subfolders plus a `size and units` dialog for what
-      was loose in it. That work has its own pair,
-      [body-dialog-spec.md](body-dialog-spec.md) /
-      [body-dialog-todo.md](body-dialog-todo.md), because it came from the
-      user rather than from [18-validation.md](18-validation.md) (rule 11);
-      this item keeps its identity and loses one section. It is also the
-      first section to be grouped **as it moved** rather than in a second
-      pass, which is what this item asks for below.
+      **Seven, as of 2026-11-28.** Four went, in two different ways, and this
+      item keeps its identity through all of them, losing a section each time
+      (rule 11):
+      `body` **moved** 2026-11-27, as a `body ▾` menu over five dialogs — its
+      four subfolders plus a `size and units` dialog for what was loose in it
+      ([body-dialog-spec.md](body-dialog-spec.md) /
+      [body-dialog-todo.md](body-dialog-todo.md)). It is also the first
+      section to be grouped **as it moved** rather than in a second pass,
+      which is what this item asks for below.
+      `shell (step two)` and `explicit joining` **stopped existing**
+      2026-11-28, deleted with the standard-triangle library
+      ([tile-library-spec.md](tile-library-spec.md)) — a way for this count to
+      fall that the item had not anticipated.
+      `fit (static, no physics)` **moved** 2026-11-28, as a single `fit` entry
+      and not a menu, because it has no subfolders
+      ([fit-dialog-spec.md](fit-dialog-spec.md) /
+      [fit-dialog-todo.md](fit-dialog-todo.md)).
+      Both moves have their own pair because they came from the user rather
+      than from [18-validation.md](18-validation.md).
       `17-interface.md` opens by naming that panel as the problem — the folder
       you want is scrolled off, and two you want to watch at once cannot both
       be open — and four sections have moved to the bar since: `files`,
-      `cloth`, and the two drop tests, which now share one `drop test ▾`
-      menu. Those four are the testing corner. Measured on the running page,
-      what is left in `gui` is
-      everything a person uses to *make a garment*: body, shell (step two),
-      fit, explicit joining, pattern, try a pattern on, flare and gathers,
-      sewing by hand, the drape, the cutting table, view.
+      `cloth`, and the two drop tests, which now share one `tests ▾`
+      menu (named `drop test ▾` until 2026-10-17). Those four are the testing corner. Measured on the running page
+      2026-11-28, on the repository copy and on the served container alike,
+      what is left in `gui` is everything else a person uses to *make a
+      garment*: pattern, try a pattern on, flare and gathers, sewing by hand,
+      the drape, the cutting table, view.
 
       *Do:* move them, newest-pressed first — *the cutting table* and *sewing
       by hand* are the two that want to be open beside the garment at once,
@@ -348,12 +358,12 @@ outrank the pattern-editor six below.
       programmatic `params` change.
 
 - [ ] **The help strip is wrong about a key someone presses.**
-      `app/index.html:109` advertises `T try on`; `main.js:3345` binds `t` to
+      `app/index.html:109` advertises `T try on`; `main.js:3495` binds `t` to
       `openTable()`. Try-on is reachable only from the panel's *try a pattern
       on* folder. This is rule 9's failure on the one line of the page whose
       entire job is to say what the keys do.
 
-      *Do:* check the whole strip against the handler at `main.js:3323`, not
+      *Do:* check the whole strip against the handler at `main.js:3478`, not
       just this entry — a line that was wrong about one key has no claim to be
       trusted about the rest.
 
@@ -361,7 +371,7 @@ outrank the pattern-editor six below.
       and the resulting call named, so the strip is a measurement rather than
       a caption.
 
-- [ ] **The lil-gui panel is still titled `'bodice'`** (`main.js:2331`) — the
+- [ ] **The lil-gui panel is still titled `'bodice'`** (`main.js:2443`) — the
       same constant the menubar stopped claiming on 2026-10-17, one panel
       over, wrong the moment `params.garment` is `skirt`, `dress`, `torso` or
       `full`. Small, but it is the last copy of the lie.

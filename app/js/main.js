@@ -2633,7 +2633,23 @@ fArms.add(params, 'legsCollide').name('legs block the cloth').onChange(() => {
 
 fBody.add({ f: () => frameScene(true) }, 'f').name('reframe the view');
 
-const fFit = gui.addFolder('fit (static, no physics)');
+// ------------------------------------------------- the static fit
+//
+// A dialog of its own on the bar, 2026-11-28, at the user's request:
+// "similar to files or cloth" -- one entry, not a menu, because this section
+// has no subfolders to become entries the way `body` did.
+// todos/fit-dialog-spec.md.
+//
+// The title keeps the parenthesis the folder carried. It is not decoration:
+// it is the one thing that separates this from the drape, and `fit` alone
+// would read as physics. The label on the bar is the short word (17-interface.md:
+// the label names the section, the title is its name in full).
+const fitDialog = dialogGUI({
+  id: 'fit', label: 'fit', title: 'fit (static, no physics)', width: 430,
+  hint: 'settle the mesh in hand onto the body with no mass, no velocity and '
+      + 'no clock: deterministic, and finished in one press',
+});
+const fFit = fitDialog.gui;
 fFit.add(params, 'iters', 1, 120, 1);
 fFit.add(params, 'attract', 0, 1, 0.01).name('pull to body');
 fFit.add(params, 'push', 0, 1, 0.01).name('push out of body');
