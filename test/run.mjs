@@ -1,11 +1,10 @@
 // Headless check of the whole geometry pipeline. No browser, no three.js.
 //   node test/run.mjs
-import { LIBRARY, flatVertices, angleAlphabet } from '../app/js/tiles.js';
 import { Body, SIZE_CHART, BELLY, BUTTOCKS, POSTURE, POSES, SHOULDER_SLOPE, INCH,
   standardSize } from '../app/js/body.js';
 import { Assembly } from '../app/js/assembly.js';
-import { buildGridShell, quantize, growOntoSurface } from '../app/js/lattice.js';
-import { relax, settle, worstEdges, clearanceReport, faceClearanceReport } from '../app/js/relax.js';
+import { buildGridShell } from '../app/js/lattice.js';
+import { relax, worstEdges, clearanceReport, faceClearanceReport } from '../app/js/relax.js';
 import { makePattern } from '../app/js/panels.js';
 import { patternSVG } from '../app/js/patternsvg.js';
 import { exportPatternJSON, importPatternJSON, sew, drape, fitReport } from '../app/js/patternio.js';
@@ -32,48 +31,6 @@ const check = (name, ok, extra = '') => {
   if (!ok) fails++;
 };
 
-// SUPERSEDED PREMISE (2026-11-26): the checks from here to the end of the
-// closure-rule block gate the standard-triangle library, which is the project's
-// initial idea and not what the project now does. If one of them fails or stands
-// in the way of a change, it is probably testing old code that no longer
-// contributes, and deleting the test may be righter than making it pass -- but
-// that is a question for the user, not a call to make here. See CLAUDE.md rule 10.
-line('tile library');
-console.log('  angle alphabet (deg):', angleAlphabet().map((a) => a.toFixed(2)).join(' '));
-for (const t of LIBRARY) {
-  const s = t.anglesDeg.reduce((a, b) => a + b, 0);
-  if (Math.abs(s - 180) > 1e-6) { check(`${t.id} angles sum to 180`, false, s.toFixed(6)); }
-}
-check('every tile closes to 180 deg', true);
-check('R345 is 36.87/53.13/90',
-  Math.abs(LIBRARY[0].anglesDeg[0] - 36.8699) < 1e-3 &&
-  Math.abs(LIBRARY[0].anglesDeg[2] - 90) < 1e-9);
-check('I556 apex = 2 * 36.87', Math.abs(LIBRARY.find((t) => t.id === 'I556').anglesDeg[2] - 73.7398) < 1e-3);
-check('I558 apex = 2 * 53.13', Math.abs(LIBRARY.find((t) => t.id === 'I558').anglesDeg[2] - 106.2602) < 1e-3);
-check('R6810 has 4x the area of R345', Math.abs(LIBRARY[1].area - 4 * LIBRARY[0].area) < 1e-9);
-
-line('closure rule from docs/01-geometry.md section 2');
-const fv = flatVertices({ maxDegree: 8 });
-console.log(`  ${fv.length} flat-vertex multisets with degree <= 8`);
-// the predicted pure-3-4-5 solutions: a copies of each acute angle + c right angles, a+c=4
-const A = 36.8699, B = 53.1301;
-for (let a = 0; a <= 4; a++) {
-  const c = 4 - a;
-  const want = [...Array(a).fill(A), ...Array(a).fill(B), ...Array(c).fill(90)]
-    .sort((x, y) => x - y).map((x) => x.toFixed(2)).join(',');
-  const found = fv.some((m) => m.slice().sort((x, y) => x - y).map((x) => x.toFixed(2)).join(',') === want);
-  check(`flat vertex a=b=${a}, c=${c} (degree ${a * 2 + c}) exists`, found);
-}
-// and the rule's prohibition: unmatched acute angles can never close
-const bad = fv.filter((m) => {
-  const na = m.filter((x) => Math.abs(x - A) < 0.01).length;
-  const nb = m.filter((x) => Math.abs(x - B) < 0.01).length;
-  const only345 = m.every((x) => [A, B, 90].some((y) => Math.abs(x - y) < 0.01));
-  return only345 && na !== nb;
-});
-check('no flat vertex uses the 3-4-5 acute angles unequally', bad.length === 0, `${bad.length} violations`);
-
-// End of the superseded tile-library checks.
 line('the body: does it measure back to what was asked for?');
 {
   const b = new Body();
@@ -366,50 +323,12 @@ const probe = torso.closestPoint([0, 20, 40]);
 check('closestPoint reports a point outside the body', probe.signed > 0, `signed ${probe.signed.toFixed(2)}`);
 check('closestPoint reports a point inside the body', torso.closestPoint([0, 0, 0]).signed < 0);
 
-// Superseded premise (2026-11-26): this block exercises the library-tile
-// kinematics of `app/js/assembly.js`, the initial idea the project deviated from.
-// A failure here is probably old code that no longer contributes -- check with the
-// user before repairing it. See CLAUDE.md rule 10.
-line('explicit joining: one tile attached to another by a RELATION');
-{
-  const a = new Assembly({ u: 2 });
-  a.seedOnSurface(torso, 'R345', 0.0, 0.55);
-  const e0 = a.boundaryEdges()[0];
-  const flat = a.attach(e0, 'R345', 0, true);
-  check('attach at fold 0 succeeds', flat >= 0);
-  const st = a.stats();
-  check('two tiles, four vertices, five edges',
-    st.tiles === 2 && st.vertices === 4 && st.edges === 5,
-    JSON.stringify({ t: st.tiles, v: st.vertices, e: st.edges }));
-  check('all edges at their exact library length', st.maxStrain < 1e-9,
-    `max strain ${st.maxStrain.toExponential(2)}`);
-  // folding must change the geometry but never the edge lengths
-  const b = new Assembly({ u: 2 });
-  b.seedOnSurface(torso, 'R345', 0.0, 0.55);
-  b.attach(b.boundaryEdges()[0], 'R345', 55, true);
-  check('fold 55 deg also keeps every edge exact', b.stats().maxStrain < 1e-9);
-  // a vertex ringed by tiles should report angle defect
-  const c = new Assembly({ u: 2, weldTol: 0.2 });
-  c.seedOnSurface(torso, 'E4', 0.0, 0.55);
-  let n = 1;
-  for (let k = 0; k < 8 && n < 6; k++) {
-    const be = c.boundaryEdges();
-    // always build around the shared centre vertex 0
-    const e = be.find((x) => x.a === 0 || x.b === 0);
-    if (!e) break;
-    if (c.attach(e, 'E4', 0, false) >= 0) n++;
-  }
-  const d = c.angleDefects().filter((x) => x !== null);
-  console.log(`  equilateral fan: ${c.tiles.length} tiles, interior vertices ${d.length},`
-    + ` defect ${d.map((x) => x.toFixed(2)).join(',')}`);
-  check('six flat equilaterals round a vertex give defect 0',
-    d.length === 1 && Math.abs(d[0]) < 1e-6, d.length ? d[0].toFixed(6) : 'none');
-}
-
 line('grid shell on the parametric torso, u = 2 cm');
 let shell = buildGridShell(torso, { u: 2, ...BAND, ease: 0.8 });
-console.log(`  grid ${shell.meta.cols} x ${shell.meta.rows}, mean tile fit error`
-  + ` ${(shell.meta.meanTileErr * 100).toFixed(1)}%`);
+// `meanTileErr` went with the snapping (tile-library-todo.md item 2); the grid
+// keeps the triangles at the size they came out, so there is no fit error to
+// report. This whole block goes in item 7.
+console.log(`  grid ${shell.meta.cols} x ${shell.meta.rows}`);
 let s0 = shell.stats(torso, 0.8);
 console.log('  before relax:', fmt(s0));
 check('tile count is near the ~165 the doc predicts for u=2cm',
@@ -422,7 +341,17 @@ check('DOF formula: triangulated tube is nearly rigid', s0.dof < shell.meta.cols
 line('static relaxation ("let it fall on the bodice")');
 const r1 = relax(shell, torso, { iters: 60, ease: 0.8, attract: 0.4, gravity: 0.02 });
 console.log('  after relax:', fmt(r1.stats));
-check('edge strain is driven down', r1.stats.rmsStrain < s0.rmsStrain,
+// This asked that relax DRIVE STRAIN DOWN, which was a property of the snapped
+// shell: its edge targets were the library's nominal lengths, so it was born
+// strained (12.1% rms on the default body) and relaxing it towards the surface
+// relieved that. Since item 2 the grid registers each edge at the length it
+// actually has, so the shell is born at 0.00% and the old check is
+// unsatisfiable -- not failing, meaningless. What is still worth gating is the
+// other side of the same coin: fitting an unstrained grid to a curved body
+// COSTS strain, and that cost must stay small. 1.9% measured, 2026-11-28.
+// This block goes with tile-library-todo.md item 7.
+check('fitting the grid to the body costs little strain',
+  s0.rmsStrain < 1e-9 && r1.stats.rmsStrain < 0.05,
   `${(s0.rmsStrain * 100).toFixed(1)}% -> ${(r1.stats.rmsStrain * 100).toFixed(1)}%`);
 // Flat tiles spanning a curved body MUST stand off by about ease + chord sag,
 // so the meaningful test is the gap to the real body, not to the ease surface.
@@ -463,44 +392,6 @@ check('face penetration is bounded by the predicted chord sag',
 }
 
 console.log('  worst edges:', JSON.stringify(worstEdges(shell, 3)));
-
-line('local/global settle: relax + requantise to the library');
-const { asm: settled, log } = settle(shell, torso, quantize, {
-  rounds: 8,
-  relaxOpts: { iters: 40, ease: 0.8, attract: 0.4, tangentDrift: 1, edgePasses: 4 },
-  quantizeOpts: {},
-});
-for (const L of log) {
-  console.log(`  round ${String(L.round).padEnd(5)} strain ${(L.rmsStrain * 100).toFixed(2)}%`
-    + `  fit ${L.rmsFitCm.toFixed(3)} cm  reassigned ${L.reassigned ?? '-'}`);
-}
-const sf = settled.stats(torso, 0.8);
-// 6-7% rms seam-length error is the library's genuine quantisation residual at
-// u = 2 cm (see tools/sweep.mjs); fabric shear and lacing absorb it.
-check('settled strain under 11%', sf.rmsStrain < 0.11, `${(sf.rmsStrain * 100).toFixed(2)}%`);
-const clf = clearanceReport(settled, torso);
-check('settled shell still clears the body everywhere', clf.minGapCm > 0,
-  `min gap ${clf.minGapCm.toFixed(2)} cm, mean ${clf.meanGapCm.toFixed(2)} cm`);
-check('edge-length conflicts nearly eliminated by the consistent quantiser',
-  sf.conflictEdges <= 15, `${sf.conflictEdges} conflicting edges, worst ${sf.maxConflictCm.toFixed(2)} cm`);
-console.log('  tiles used:', JSON.stringify(settled.tileHistogram()));
-console.log(`  total defect ${sf.totalDefectDeg.toFixed(1)} deg over ${sf.interiorVertices} interior vertices`);
-console.log(`  mean |defect| ${sf.meanAbsDefectDeg.toFixed(2)} deg`);
-console.log(`  seam length ${(sf.seamLengthCm / 100).toFixed(2)} m, shell area ${(sf.areaCm2 / 10000).toFixed(3)} m2`);
-console.log(`  edge-target conflicts: ${sf.conflictEdges} edges, worst ${sf.maxConflictCm.toFixed(2)} cm`);
-
-line('greedy frontier growth (the explicit relation mode)');
-const g = new Assembly({ u: 2, weldTol: 0.5 });
-g.seedOnSurface(torso, 'R345', 0.0, 0.55, { ease: 0.8 });
-const gr = growOntoSurface(g, torso, { maxTiles: 60, ease: 0.8, allow: ['R345', 'E4', 'I443', 'I554'] });
-console.log(`  grown ${gr.tiles} tiles (added ${gr.added}, edges rejected ${gr.rejected})`);
-const gs = g.stats(torso, 0.8);
-console.log('  ', fmt(gs));
-check('growth produced a connected patch', gr.tiles > 15, `${gr.tiles} tiles`);
-// Welding a new vertex onto a nearby existing one trades exactness for closure,
-// so the bound is the weld tolerance over the shortest edge, not zero.
-check('grown patch edges stay within the weld tolerance',
-  gs.maxStrain < g.weldTol / (3 * g.u), `max strain ${(gs.maxStrain * 100).toFixed(1)}%`);
 
 line('pattern: coarsen, dart, flatten, nest');
 {
@@ -554,7 +445,7 @@ line('pattern: coarsen, dart, flatten, nest');
     && (svg.match(/class="stitch"/g) || []).length === panels.length);
 }
 
-line('angle defect uses real geometry, not nominal library angles');
+line('angle defect is resolution independent (Gauss-Bonnet)');
 {
   const fine = buildGridShell(torso, { u: 1, ...BAND, ease: 1.0 });
   const coarse = buildGridShell(torso, { u: 2, ...BAND, ease: 1.0 });
@@ -2213,10 +2104,13 @@ line('saving and loading');
 }
 
 line('exports');
-const objOut = settled.toOBJ('settled bodice');
+// `settled` was the output of the local/global settle, which went with the tile
+// library (tile-library-todo.md item 3). The relaxed grid shell is the same kind
+// of object and exercises the same two exporters.
+const objOut = shell.toOBJ('relaxed bodice shell');
 check('OBJ export has the right vertex count',
-  objOut.split('\n').filter((l) => l.startsWith('v ')).length === settled.verts.length);
-check('JSON round-trips', Assembly.fromJSON(settled.toJSON()).tiles.length === settled.tiles.length);
+  objOut.split('\n').filter((l) => l.startsWith('v ')).length === shell.verts.length);
+check('JSON round-trips', Assembly.fromJSON(shell.toJSON()).tiles.length === shell.tiles.length);
 
 line('the body answers its measurements, whatever was built before');
 {

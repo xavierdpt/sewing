@@ -1,39 +1,26 @@
 # Triangulated Garment System
 
-A design study and software plan for building a garment on a real body and only then
-converting it into a conventional sewing pattern. It began as a small library of
-standard triangles (the 3-4-5 right triangle, isoceles and equilateral triangles)
-joined reversibly into a shell, which is where the name comes from.
-
-> **Superseded, 2026-11-26.** The standard-triangle library below was the project's
-> initial idea, and **the project has deviated from it**: it no longer builds garments
-> out of a kit of interchangeable 3-4-5, isoceles and equilateral tiles. What it does
-> now is draft cloth pattern pieces (circle-skirt gores and panels), edit them on the
-> cutting table, arrange them round the body, sew them and drape them as simulated
-> fabric — [docs/13-assembly.md](docs/13-assembly.md),
-> [docs/14-editing.md](docs/14-editing.md) and [docs/16-solvers.md](docs/16-solvers.md)
-> are the current line. The triangles that remain are a physics mesh, not a tile kit.
-> The tile library's mathematics ([docs/01-geometry.md](docs/01-geometry.md)) and its
-> physical kit ([docs/05-physical-kit.md](docs/05-physical-kit.md)) are kept as the
-> project's history. The code that still serves the old premise is listed in the
-> knowledge tree, under "The standard-triangle library is retired".
+A design study and working prototype for building a garment on a real body and only
+then converting it into a conventional sewing pattern. It drafts cloth pattern pieces
+— circle-skirt gores and panels — lets you edit them on a cutting table, arranges them
+round the body, sews the seams and drapes the result as simulated fabric. Every
+surface in it is triangulated, which is where the name comes from.
 
 The motivating problem: **commercial patterns encode an average body.** For a body
 that is asymmetric, differently proportioned, post-surgical, pregnant, wheelchair-
 seated, or simply not near the size chart, grading a standard pattern is the wrong
-starting point. A reconfigurable physical tiling is a *measuring instrument* — you
-build the surface on the body, read the geometry off it, and derive the pattern from
-what you measured rather than from a table.
+starting point. The body itself is the instrument — you
+build the garment on it, read the geometry off it, and derive the pattern from what
+you measured rather than from a table.
 
 ## Documents
 
 | File | Contents |
 |---|---|
-| [docs/01-geometry.md](docs/01-geometry.md) | *(superseded — the initial idea)* The mathematics. Why these triangles, the angle-closure result, Gaussian curvature and darts, why bodices want triangles and skirts want quads, resolution and seam-allowance economics, the hard limits. |
+| [docs/01-geometry.md](docs/01-geometry.md) | The mathematics. Gaussian curvature and darts, why bodices want triangles and skirts want quads, resolution and seam-allowance economics, the exact unfold, the hard limits. |
 | [docs/02-joining.md](docs/02-joining.md) | Twenty joining techniques scored against eleven criteria. Why hook-and-loop is the wrong default, what to use instead at each stage, and the "elastic mesh" idea done properly. |
 | [docs/03-prior-art.md](docs/03-prior-art.md) | What has been attempted: Nervous System's Kinematics, Refashion (2025), Issey Miyake's 132 5. and A-POC, zero-waste cutting, kirigami shape-programming, embroidered Langer lines, computational pattern making, architectural panelization. |
-| [docs/04-software.md](docs/04-software.md) | Concrete architecture for the 3D test program. Stack recommendation, the five layers, the tile-snapping solver written out, XPBD seam model, export pipeline, 12-week build order. |
-| [docs/05-physical-kit.md](docs/05-physical-kit.md) | *(superseded — the initial idea)* A buildable first kit: materials, tile sizes, counts, cost, the fitting session protocol, and the coarsening step that turns 200 triangles into 9 sewable panels. |
+| [docs/04-software.md](docs/04-software.md) | Concrete architecture for the 3D test program. Stack recommendation, the five layers, the body, XPBD seam model, export pipeline, build order. |
 | [docs/06-open-questions.md](docs/06-open-questions.md) | What I am not sure about, the experiments that would settle it, and the failure modes to watch for. |
 | [docs/07-sources.md](docs/07-sources.md) | Annotated bibliography with links. |
 | [docs/09-pattern.md](docs/09-pattern.md) | **Shell to printable pattern**, **trying a pattern on**, and **the pattern file format**. Why blobby panels cannot be flattened and gores can; the exact unfold; sewing a pattern onto a body it was *not* drafted for, and reading the fit. |
@@ -49,10 +36,7 @@ what you measured rather than from a table.
 ## The code
 
 A working prototype is in [`app/`](app/) — a 3D viewer, the cutting table, and the
-arrange → sew → drape path over simulated cloth. The static, physics-free engine that
-joins library tiles by *relation* and settles the resulting shell onto a bodice is
-still in the tree (`app/js/tiles.js`, `app/js/lattice.js`, the viewer's shell panel and
-its `R` key) and belongs to the superseded premise above.
+arrange → sew → drape path over simulated cloth.
 
 ```bash
 git submodule update --init --depth 1      # C-IPC, the reference solver (optional)
@@ -65,9 +49,9 @@ node tools/trace.mjs                       # arrange -> sew -> weld -> drape, as
 node tools/trace.mjs --sidecar             # the same, draped by the side-car
 node tools/check_sidecar.mjs               # round-trip a garment over HTTP
 node tools/drape_blender.mjs               # this solver against Blender's, same metric
-node tools/sew_blender.mjs                 # this project's sewing against Blender's
-node tools/sweep.mjs                       # module size vs seam length vs fit
+node tools/sweep.mjs                       # grid cell size vs seam length vs fit
 node tools/ease_sweep.mjs                  # how much ease chord sag forces on you
+node tools/sew_blender.mjs                 # this project's sewing against Blender's
 node tools/make_pattern.mjs                # -> out/pattern.svg, a printable 8-gore pattern
 node tools/try_pattern.mjs                 # draft for one body, try it on thirteen others
 node tools/poses.mjs                       # range of motion: one pattern, six poses
@@ -142,9 +126,9 @@ exists in apt anyway — only the Atlas *robot's* torso.
 
 ## The short version
 
-1. **Yes, this is literally 3D mesh triangulation.** Your tile library turns it into
-   *constrained* remeshing — the same problem architects solve when panelizing a
-   freeform facade with a limited set of moulds. That literature is directly reusable.
+1. **Yes, this is literally 3D mesh triangulation.** Panelizing a freeform surface is
+   the same problem architects solve on a facade, and that literature is directly
+   reusable.
 2. **Triangles are right for bodices and wrong for skirts.** Bodices are doubly
    curved, which is exactly what angle defect at a vertex buys you. Skirts are
    developable (cones and cylinders) — a circle skirt has zero Gaussian curvature

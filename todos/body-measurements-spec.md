@@ -180,4 +180,7 @@ what.
 2. The sweep runs over all 21 rows with the baseline re-shot last, and the
    baseline comes back identical.
 3. Every `unmet` measurement reaches the person who typed it.
-4. `node test/run.mjs` passes, 306/0, before any of it is committed (rule 6).
+4. `node test/run.mjs` passes, **312/0**, before any of it is committed
+   (rule 6). Was written here as 306/0; commit `6d4e03f` added six checks
+   to the suite without updating the count, and 312 is what a run measured
+   on 2026-11-28 (`tile-library-todo.md` item 1).

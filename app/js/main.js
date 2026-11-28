@@ -9,8 +9,8 @@ import GUI from 'lil-gui';
 import { Body, SIZE_CHART, measurementRanges, coupledEdit, BELLY, BUTTOCKS, POSTURE, POSES, SHOULDER_SLOPE, INCH,
   LENGTH_KEYS } from './body.js';
 import { Assembly } from './assembly.js';
-import { buildGridShell, quantize, growOntoSurface } from './lattice.js';
-import { relax, settle, faceClearanceReport } from './relax.js';
+import { buildGridShell } from './lattice.js';
+import { relax, faceClearanceReport } from './relax.js';
 import { makePattern } from './panels.js';
 import { patternSVG } from './patternsvg.js';
 import { exportPatternJSON, importPatternJSON, sew, drape, fitField, fitReport,
@@ -32,7 +32,6 @@ import { startTelemetry, tlog, flushTelemetry } from './telemetry.js';
 import { clearance } from './clearance.js';
 import { PatternTable } from './table.js';
 import { IMPLEMENTED, PLANNED, isPlanned, toolLabel, plannedMessage } from './patternedit.js';
-import { LIBRARY, byId } from './tiles.js';
 import { sub, add, mul, cross, norm, dist, DEG } from './geom.js';
 import { MenuBar } from './dockui.js';
 import { exportFormJSON, importFormJSON, applyForm, formFileName } from './formio.js';
@@ -147,7 +146,6 @@ const params = {
   colour: 'defect',           // 'defect' | 'strain' | 'tile' | 'gore' | 'fit' | 'plain'
   showTiles: true,
   showSeams: true,
-  showShell: false,            // step one is the body on its own
   showArms: true, showArmscye: true, armsCollide: true,
   showLegs: true, legsCollide: true,
   garment: 'bodice',
@@ -157,7 +155,6 @@ const params = {
   iters: 20, attract: 0.40, push: 1.0, gravity: 0.0, tangentDrift: 1,
   edgeStiffness: 1.0, edgePasses: 4, faceClearance: 0.5,
   // growth
-  growMax: 220,
   // pattern
   gores: 8, patternRows: 36, seamAllowanceCm: 1.0, fabricWidthCm: 140,
   gravity: 0.005, drapeIters: 140,
@@ -449,17 +446,6 @@ const RAMP = (t) => {               // blue (negative K) -> grey -> orange (posi
     ? new THREE.Color(0.30, 0.45, 0.78).lerp(new THREE.Color(0.72, 0.70, 0.66), 1 + t)
     : new THREE.Color(0.72, 0.70, 0.66).lerp(new THREE.Color(0.90, 0.48, 0.22), t);
 };
-const GORE_COLOURS = Array.from({ length: 24 }, (_, i) =>
-  new THREE.Color().setHSL((i * 0.41) % 1, 0.45, 0.58));
-// SUPERSEDED PREMISE (2026-11-26): the standard-triangle library is the project's
-// initial idea, which the project has deviated from. An issue here is probably old
-// code that no longer contributes -- but confirm that with the user before acting
-// on it. See CLAUDE.md rule 10 and `app/js/tiles.js`.
-const TILE_COLOURS = Object.fromEntries(LIBRARY.map((t, i) => {
-  const c = new THREE.Color().setHSL((i * 0.137) % 1, 0.42, 0.56);
-  return [t.id, c];
-}));
-
 function buildTileMesh() {
   if (tileMesh) { scene.remove(tileMesh); tileMesh.geometry.dispose(); }
   if (seamLines) { scene.remove(seamLines); seamLines.geometry.dispose(); }
@@ -501,14 +487,7 @@ function buildTileMesh() {
               Math.min(1, ten / 0.08))
           : new THREE.Color(0.55, 0.62, 0.50).lerp(new THREE.Color(0.30, 0.50, 0.82),
               Math.min(1, Math.max(0, gap - 1.0) / 2.5));
-      } else if (params.colour === 'tile') colour = TILE_COLOURS[tl.tileId] || new THREE.Color(0.6, 0.6, 0.6);
-      else if (params.colour === 'gore') {
-        // which gore of the exported pattern this tile would fall in
-        const cols = (asm.meta && asm.meta.cols) || 1;
-        const g = tl.cell ? Math.floor(tl.cell.i * params.gores / cols) : 0;
-        colour = GORE_COLOURS[g % GORE_COLOURS.length];
-      }
-      else if (params.colour === 'strain') colour = RAMP(strainByVert[tl.v[k]] / 0.15);
+      } else if (params.colour === 'strain') colour = RAMP(strainByVert[tl.v[k]] / 0.15);
       else if (params.colour === 'defect') {
         const d = defects[tl.v[k]];
         colour = d === null ? new THREE.Color(0.38, 0.38, 0.40) : RAMP(d / 60);
@@ -1761,7 +1740,7 @@ function refreshBody() {
   clearDrop();
   buildBodyMesh();
   loadedPattern = null;
-  if (params.showShell) rebuildShell(); else clearShell();
+  clearShell();
   updateHUD();
 }
 
@@ -1770,23 +1749,6 @@ function clearShell() {
   if (tileMesh) { scene.remove(tileMesh); tileMesh.geometry.dispose(); tileMesh = null; }
   if (seamLines) { scene.remove(seamLines); seamLines.geometry.dispose(); seamLines = null; }
   updateHUD();
-}
-
-// Superseded premise (2026-11-26): the tiled shell is the project's initial idea.
-// This function, the `shell (step two)` GUI folder and the `R` key are the only
-// path that presses it; the J/W/X workflow never calls it. An issue here is
-// probably old code that no longer contributes -- ask the user before repairing
-// or removing it. See CLAUDE.md rule 10 and `app/js/tiles.js`.
-function rebuildShell() {
-  garment = null; fit = null;
-  if (params.colour === 'fit') params.colour = 'defect';
-  const o = {
-    u: params.module, ease: params.ease, vLo: params.vLo, vHi: params.vHi,
-    wrap: params.front ? false : params.wrap,
-  };
-  if (params.front) { o.uLo = -0.25; o.uHi = 0.25; }
-  asm = buildGridShell(torso, o);
-  doRelax(params.iters);
 }
 
 function relaxOpts() {
@@ -1802,33 +1764,6 @@ function doRelax(n = params.iters) {
   if (!asm) return;
   relax(asm, torso, { ...relaxOpts(), iters: n });
   buildTileMesh(); updateHUD();
-}
-
-function doQuantize() {
-  if (!asm) return;
-  asm = quantize(asm);
-  buildTileMesh(); updateHUD();
-}
-
-function doSettle() {
-  withBusy('settling…', () => {
-    const r = settle(asm, torso, quantize, { rounds: 8, relaxOpts: relaxOpts() });
-    asm = r.asm;
-    console.table(r.log);
-    buildTileMesh(); updateHUD();
-  });
-}
-
-function doGrow() {
-  withBusy('growing…', () => {
-    if (!asm || !asm.tiles.length) {
-      asm = new Assembly({ u: params.module, weldTol: Math.min(0.5, 0.25 * params.module) });
-      asm.seedOnSurface(torso, 'R345', 0, (params.vLo + params.vHi) / 2, { ease: params.ease });
-    }
-    const r = growOntoSurface(asm, torso, { maxTiles: params.growMax, ease: params.ease });
-    console.log('grow:', r);
-    doRelax(10);
-  });
 }
 
 /**
@@ -2345,8 +2280,13 @@ function updateHUD(opts = {}) {
       + (torso.advisory
         ? `<div style="margin-top:6px;color:#c9a227;font-size:11px">${torso.advisory}</div>`
         : '')
+      // This said "step one: the body. turn on shell or press T" -- the old
+      // pipeline's numbering, body -> tiled shell -> unfold, which the project
+      // left and tile-library-todo.md item 5 removed. It now names the two keys
+      // that actually follow the body.
       + '<div style="margin-top:6px;color:#9aa0aa;font-size:11px">'
-      + 'step one: the body. turn on <b>shell</b> or press <b>T</b> to try a pattern on.</div>';
+      + 'the body. press <b>K</b> to draft a skirt for it, '
+      + 'or <b>T</b> to try a pattern on.</div>';
     return;
   }
   const cls0 = (ok) => (ok ? 'ok' : 'warn');
@@ -2407,9 +2347,6 @@ function updateHUD(opts = {}) {
   }
   const s = asm.stats(torso, params.ease);
   const fc = faceClearanceReport(asm, torso, 0);   // against the real body
-  const hist = asm.tileHistogram();
-  const top = Object.entries(hist).sort((a, b) => b[1] - a[1]).slice(0, 5)
-    .map(([k, v]) => `${k}x${v}`).join(' ');
   const cls = (ok) => (ok ? 'ok' : 'warn');
   const row = (k, v, c = '') => `<tr><td>${k}</td><td class="${c}">${v}</td></tr>`;
   if (garment && asm === garment) {
@@ -2430,8 +2367,7 @@ function updateHUD(opts = {}) {
     return;
   }
   el.innerHTML = '<table>'
-    + row('module u', `${params.module.toFixed(1)} cm`)
-    + row('tiles', s.tiles)
+    + row('triangles', s.tiles)
     + row('vertices / edges', `${s.vertices} / ${s.edges}`)
     + row('DOF (3V-E-6)', s.dof, cls(s.dof < s.vertices * 0.3))
     + row('shell area', `${(s.areaCm2 / 10000).toFixed(3)} m2`)
@@ -2447,7 +2383,6 @@ function updateHUD(opts = {}) {
     + row('mean |defect|', `${s.meanAbsDefectDeg.toFixed(1)} deg`)
     + row('total defect', `${s.totalDefectDeg.toFixed(0)} deg`)
     + row('interior verts', s.interiorVertices)
-    + row('tiles used', top)
     + '</table>';
 }
 
@@ -2680,37 +2615,14 @@ fArms.add(params, 'showArmscye').name('show armscye').onChange((v) => {
 });
 fArms.add(params, 'armsCollide').name('arms block the cloth').onChange(() => {
   torso.includeArms = params.armsCollide;
-  if (params.showShell) rebuildShell();
 });
 fArms.add(params, 'showLegs').name('show legs (the body below the crotch)')
   .onChange((v) => { if (legMesh) legMesh.visible = v; });
 fArms.add(params, 'legsCollide').name('legs block the cloth').onChange(() => {
   torso.includeLegs = params.legsCollide;
-  if (params.showShell) rebuildShell();
 });
 
 fBody.add({ f: () => frameScene(true) }, 'f').name('reframe the view');
-
-// Superseded premise: this whole folder drives the tiled shell. See `rebuildShell`.
-const fShell = gui.addFolder('shell (step two)');
-fShell.add(params, 'showShell').name('build a tiled shell').onChange((v) => {
-  if (v) rebuildShell(); else clearShell();
-});
-fShell.add(params, 'module', 1.0, 4.0, 0.25).name('module u (cm)').onFinishChange(rebuildShell);
-fShell.add(params, 'ease', 0, 6, 0.1).name('ease (cm)').onFinishChange(rebuildShell);
-fShell.add(params, 'garment', ['bodice', 'skirt', 'dress', 'torso', 'full'])
-  .name('covers').onChange(() => {
-    // bands are named landmarks, not numbers: adding the legs moved every
-    // numeric v, so nothing should hold a literal
-    Object.assign(params, torso.band(params.garment));
-    refreshGUI();
-    if (params.showShell) rebuildShell();
-    if (loadedPattern) loadedPattern = null;
-  });
-fShell.add(params, 'vLo', 0, 1, 0.005).onFinishChange(rebuildShell).listen();
-fShell.add(params, 'vHi', 0, 1, 0.005).onFinishChange(rebuildShell).listen();
-fShell.add(params, 'front').name('front panel only').onChange(rebuildShell);
-fShell.add({ rebuild: rebuildShell }, 'rebuild').name('rebuild grid shell [R]');
 
 const fFit = gui.addFolder('fit (static, no physics)');
 fFit.add(params, 'iters', 1, 120, 1);
@@ -2722,16 +2634,22 @@ fFit.add(params, 'edgeStiffness', 0.1, 1, 0.05);
 fFit.add(params, 'edgePasses', 1, 8, 1);
 fFit.add(params, 'faceClearance', 0, 1, 0.05).name('lift tiles off body');
 fFit.add({ relax: () => doRelax() }, 'relax').name('relax [space]');
-fFit.add({ q: doQuantize }, 'q').name('requantise to library [Q]');
-fFit.add({ s: doSettle }, 's').name('settle: relax+quantise loop [S]');
-
-const fGrow = gui.addFolder('explicit joining').close();
-fGrow.add(params, 'growMax', 10, 500, 10).name('max tiles');
-fGrow.add({ g: doGrow }, 'g').name('grow from a seed tile [G]');
-fGrow.add({ clear: () => { asm = new Assembly({ u: params.module }); buildTileMesh(); updateHUD(); } },
-  'clear').name('clear shell');
 
 const fPat = gui.addFolder('pattern');
+// `covers`, `ease`, `vLo` and `vHi` were in the `shell (step two)` folder, which
+// went with the tile library (tile-library-todo.md item 4). They were never the
+// shell's: `patternJSON` reads all four, so this is where they always belonged.
+fPat.add(params, 'garment', ['bodice', 'skirt', 'dress', 'torso', 'full'])
+  .name('covers').onChange(() => {
+    // bands are named landmarks, not numbers: adding the legs moved every
+    // numeric v, so nothing should hold a literal
+    Object.assign(params, torso.band(params.garment));
+    refreshGUI();
+    if (loadedPattern) loadedPattern = null;
+  });
+fPat.add(params, 'ease', 0, 6, 0.1).name('ease (cm)');
+fPat.add(params, 'vLo', 0, 1, 0.005).listen();
+fPat.add(params, 'vHi', 0, 1, 0.005).listen();
 fPat.add(params, 'gores', 4, 20, 1).name('gores (panels)');
 fPat.add(params, 'patternRows', 12, 60, 2).name('vertical resolution');
 fPat.add(params, 'seamAllowanceCm', 0, 2.5, 0.1).name('seam allowance cm');
@@ -3115,7 +3033,7 @@ function applyAllowance() {
 }
 
 const fView = gui.addFolder('view');
-fView.add(params, 'colour', ['defect', 'strain', 'tile', 'gore', 'fit', 'plain']).name('colour by').onChange(buildTileMesh);
+fView.add(params, 'colour', ['defect', 'strain', 'fit', 'plain']).name('colour by').onChange(buildTileMesh);
 fView.add(params, 'showTiles').onChange((v) => {
   if (tileMesh) tileMesh.visible = v;
   if (clothMesh) clothMesh.visible = v;
@@ -3489,16 +3407,20 @@ renderer.domElement.addEventListener('pointercancel', endDrag);
 
 // ---------------------------------------------------------------- keys
 
-const COLOURS = ['defect', 'strain', 'tile', 'gore', 'fit', 'plain'];
+const COLOURS = ['defect', 'strain', 'fit', 'plain'];
 
 /**
  * The keys that only mean something while the pieces are being arranged.
  *
  * They are handled first and separately rather than added to the global list,
- * because several of the letters the arranging needs are already spoken for --
- * G grows the shell, R rebuilds it -- and silently stealing them would break
- * the rest of the viewer. In this mode they mean the arranging thing; outside
- * it they mean what they always did.
+ * because several of the letters the arranging needs are also global ones, and
+ * silently stealing them would break the rest of the viewer. In this mode they
+ * mean the arranging thing; outside it they mean what they always did.
+ *
+ * This used to name G and R as the conflict -- grow the shell and rebuild it.
+ * Both keys were freed on 2026-11-28 when the tiled shell went
+ * (todos/tile-library-spec.md), so they are no longer the example; the
+ * separation still stands for the letters that remain taken.
  *
  * The arrow keys are the transform buttons under the fingers: a press is one
  * step, shift is five steps, alt is a fifth of one.
@@ -3532,10 +3454,7 @@ addEventListener('keydown', (ev) => {
   if (ev.target.tagName === 'INPUT') return;
   if (arrangeKey(ev)) { ev.preventDefault(); return; }
   const k = ev.key.toLowerCase();
-  // R builds the tiled shell: the superseded premise. See `rebuildShell`.
-  if (k === 'r') { params.showShell = true; rebuildShell();
-    refreshGUI(); }
-  else if (k === ' ') {
+  if (k === ' ') {
     ev.preventDefault();
     if (sim) playing = !playing; else doRelax(20);
   }
@@ -3545,9 +3464,6 @@ addEventListener('keydown', (ev) => {
   else if (k === 'j') startAssembly();
   else if (k === 'w') toggleSewing();
   else if (k === 'u') { if (table && table.undo()) updateHUD(); }
-  else if (k === 'q') doQuantize();
-  else if (k === 's') doSettle();
-  else if (k === 'g') doGrow();
   else if (k === 'e') exportOBJ();
   else if (k === 'p') exportPattern();
   else if (k === 'i') importPatternFile();
@@ -3718,7 +3634,7 @@ sewclothModule().catch(() => { /* the fallbacks say so themselves */ });
 
 // expose for console poking
 Object.assign(globalThis, {
-  THREE, scene, torso, params, relax, quantize, settle, buildGridShell, LIBRARY,
+  THREE, scene, torso, params, relax, buildGridShell,
 });
 // Live, not a snapshot. `Object.assign` with a getter in the literal CALLS
 // the getter and copies the value, so `globalThis.asm` used to be whatever

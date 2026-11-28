@@ -121,8 +121,10 @@ the source — `(unsaved) · body ▾ · files · cloth · tests ▾`:
 | **cloth** | cloth | the fabric parameters every test draws on |
 | **tests ▾** | *a menu* | → **disc** (the disc with a hole), **accordion** (the pleated strip), **drape (Cusick)** (the drape coefficient), **cantilever (Peirce)** (bending length) |
 
-`body` sits first because the body is step one, and because the code that
-builds it is where the folder was. It is the first section of the eleven to
+`body` sits first because the body comes first, and because the code that
+builds it is where the folder was. It used to say "step one" here, against a
+step two that was the tiled shell; that numbering went with the shell on
+2026-11-28 ([tile-library-spec.md](../todos/tile-library-spec.md)). It is the first section of the eleven to
 move, 2026-11-27, and the first whose *subfolders* became the entries —
 [body-dialog-spec.md](../todos/body-dialog-spec.md), which also records the
 one thing a dialog could not do until then: **rename itself.** The
@@ -151,22 +153,30 @@ python3 tools/viewshot.py bar.png --clear-ui-state \
 
 ## Migrating the rest
 
-**Ten sections are still in the single panel** — the shape this document
+**Eight sections are still in the single panel** — the shape this document
 opens by calling the problem. Measured the same way, reading
 `.lil-gui.autoPlace > .children > .lil-gui > .title` (the `.root` selector
 also catches the folders *inside* the dialogs, which is how the first reading
-of this counted one too many):
+of this counted one too many), 2026-11-28:
 
-> shell (step two) · fit (static, no physics) · explicit joining ·
-> pattern · try a pattern on · flare and gathers · sewing by hand ·
-> the drape -- in this page, in wasm · the cutting table · view
+> fit (static, no physics) · pattern · try a pattern on ·
+> flare and gathers -- pattern pieces assembled ·
+> sewing by hand -- select, move, sew · the drape -- in this page, in wasm ·
+> the cutting table -- edit the pieces · view
 
 So **5 of the 15 original sections have moved** — the two drop tests, the
 cloth they share, save/load, which is the testing corner, and `body`, the
 first of the garment-making ones, 2026-11-27 — and one dialog
 was born on the bar rather than migrated to it: `drape (Cusick)`, added
-2026-10-17 with the instrument behind it. Ten dialogs, ten sections still
-in the panel.
+2026-10-17 with the instrument behind it.
+
+**Two more sections left the panel by being deleted, not migrated**, on
+2026-11-28: `shell (step two)` and `explicit joining`, which drove the
+standard-triangle library ([tile-library-spec.md](../todos/tile-library-spec.md)).
+`covers`, `ease`, `vLo` and `vHi` moved out of the first into `pattern`,
+which is what they always drove. So: ten dialogs, eight sections still in the
+panel, and the count fell for a reason this document had not anticipated —
+a section can also stop existing.
 
 Everything a person uses to *make a garment* is still in the panel. The queue
 for the rest is in [19-todo.md](../todos/19-todo.md), which also records the thing to

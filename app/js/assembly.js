@@ -26,7 +26,6 @@
 import {
   sub, add, mul, dot, cross, norm, len, dist, cp, DEG, RAD, clamp,
 } from './geom.js';
-import { byId, LIBRARY } from './tiles.js';
 
 const ekey = (i, j) => (i < j ? `${i}_${j}` : `${j}_${i}`);
 
@@ -37,7 +36,7 @@ export class Assembly {
     this.weldTol = weldTol;
     this.verts = [];        // [x,y,z]
     this.pinned = [];       // bool per vertex
-    this.tiles = [];        // { tileId, v:[i,j,k], sides:[cm,cm,cm] }
+    this.tiles = [];        // { label, v:[i,j,k], sides:[cm,cm,cm] }
     this.edges = new Map(); // ekey -> { a, b, target, tiles:[tileIndex,...] }
   }
 
@@ -57,42 +56,19 @@ export class Assembly {
     return -1;
   }
 
-  /** Register a triangle. `v` are vertex indices; side i is opposite vertex i. */
-  addTile(tileId, v) {
-    const t = byId[tileId];
-    if (!t) throw new Error(`unknown tile ${tileId}`);
-    const sides = t.sides.map((s) => s * this.u);
-    const idx = this.tiles.length;
-    this.tiles.push({ tileId, v: [...v], sides });
-    const pairs = [[v[1], v[2], sides[0]], [v[2], v[0], sides[1]], [v[0], v[1], sides[2]]];
-    for (const [a, b, target] of pairs) {
-      const k = ekey(a, b);
-      let e = this.edges.get(k);
-      if (!e) {
-        e = { a: Math.min(a, b), b: Math.max(a, b), target, targets: [target], tiles: [] };
-        this.edges.set(k, e);
-      } else {
-        // Two tiles can disagree about how long their shared edge should be --
-        // that is the edge-length quantisation limit of docs/01-geometry.md
-        // section 10.5 showing up. Compromise, and record the disagreement.
-        e.targets.push(target);
-        e.target = e.targets.reduce((x, y) => x + y, 0) / e.targets.length;
-        e.conflict = Math.max(...e.targets) - Math.min(...e.targets);
-      }
-      e.tiles.push(idx);
-    }
-    return idx;
-  }
-
   /**
-   * Register a triangle whose side lengths are given explicitly rather than
-   * taken from the tile library. This is what a sewn PATTERN needs: its
-   * triangles came off a flat panel, not out of the library, and the pattern's
-   * own measurements are what the fabric will hold the garment to.
+   * Register a triangle, with its three side lengths measured from its own
+   * vertices by the caller. Side i is opposite vertex i.
+   *
+   * This used to be the exception -- `addTile` took the lengths from the
+   * standard-triangle library, and this was "what a sewn PATTERN needs, since
+   * its triangles came off a flat panel". The library is gone
+   * (tile-library-todo.md item 3) and every triangle in the project now comes
+   * from a measurement: a drafted panel, or the grid in `buildGridShell`.
    */
   addRawTile(v, sides, label = 'raw') {
     const idx = this.tiles.length;
-    this.tiles.push({ tileId: null, label, v: [...v], sides: [...sides] });
+    this.tiles.push({ label, v: [...v], sides: [...sides] });
     const pairs = [[v[1], v[2], sides[0]], [v[2], v[0], sides[1]], [v[0], v[1], sides[2]]];
     for (const [a, b, target] of pairs) {
       const k = ekey(a, b);
@@ -109,35 +85,6 @@ export class Assembly {
     }
     return idx;
   }
-
-  // ----------------------------------------------------------------- seeding
-
-  /**
-   * Place the first tile in the tangent plane of a surface at (u,v), then nudge
-   * it out to the ease offset.
-   */
-  seedOnSurface(surface, tileId, uu, vv, { ease = 0.6, rotate = 0 } = {}) {
-    const t = byId[tileId];
-    const sides = t.sides.map((s) => s * this.u);
-    const [du, dv, nr] = surface.frame(uu, vv);
-    const origin = add(surface.point(uu, vv), mul(nr, ease));
-    // lay the triangle out in 2D: vertex0 at origin, side2 (= |v0 v1|) along +x
-    const c2 = sides[2], b1 = sides[1], a0 = sides[0];
-    const p0 = [0, 0];
-    const p1 = [c2, 0];
-    const x = (c2 * c2 + b1 * b1 - a0 * a0) / (2 * c2);
-    const y = Math.sqrt(Math.max(0, b1 * b1 - x * x));
-    const p2 = [x, y];
-    const ca = Math.cos(rotate * RAD), sa = Math.sin(rotate * RAD);
-    const to3 = (p) => {
-      const px = p[0] * ca - p[1] * sa, py = p[0] * sa + p[1] * ca;
-      return add(origin, add(mul(du, px), mul(dv, py)));
-    };
-    const ids = [p0, p1, p2].map((p) => this.addVertex(to3(p)));
-    return this.addTile(tileId, ids);
-  }
-
-  // ------------------------------------------------------------- the relation
 
   boundaryEdges() {
     return [...this.edges.values()].filter((e) => e.tiles.length === 1);
@@ -149,101 +96,25 @@ export class Assembly {
   }
 
   /**
-   * Candidate position of the new third vertex when `tileId` is attached to the
-   * edge (a,b) with the given fold angle.
+   * Angle sum at each vertex, from the triangles' ACTUAL corner angles.
    *
-   * @param phiDeg  0 = coplanar continuation of the neighbour tile (flat),
-   *                positive folds outward (away from the body), negative inward.
-   * @param flip    swaps which of the tile's two free sides lands on vertex a.
-   * @returns {{pos, sideIndex, r1, r2}|null}
+   * There used to be a `nominal` option that read the library tile's ideal
+   * angles instead, to separate the surface's own curvature from the error the
+   * quantiser left behind. Both the library and the quantiser are gone
+   * (tile-library-todo.md item 3), and a grid triangle is the size it came out,
+   * so there is no second set of angles to compare against.
    */
-  proposeVertex(edge, tileId, phiDeg, flip = false) {
-    const t = byId[tileId];
-    const A = this.verts[edge.a], B = this.verts[edge.b];
-    const d = dist(A, B);
-    const sides = t.sides.map((s) => s * this.u);
-    // which side of the tile matches the shared edge length?
-    let sideIndex = -1, bestErr = Infinity;
-    sides.forEach((s, i) => { const e = Math.abs(s - d); if (e < bestErr) { bestErr = e; sideIndex = i; } });
-    if (bestErr > this.weldTol) return null;        // no side fits this edge
-
-    // the two remaining sides, in tile order
-    const o1 = (sideIndex + 1) % 3, o2 = (sideIndex + 2) % 3;
-    // side o1 is opposite tile-vertex o1; the new vertex is `sideIndex`'s
-    // opposite vertex, so its distances to the two edge ends are sides[o1],
-    // sides[o2] in one assignment or the other.
-    let r1 = sides[o2], r2 = sides[o1];             // r1 = |new,A|, r2 = |new,B|
-    if (flip) { const s = r1; r1 = r2; r2 = s; }
-
-    const e = mul(sub(B, A), 1 / d);
-    const tt = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
-    const h2 = r1 * r1 - tt * tt;
-    if (h2 <= 0) return null;                        // triangle inequality fails
-    const h = Math.sqrt(h2);
-    const foot = add(A, mul(e, tt));
-
-    // In-plane reference direction: away from the neighbour tile's apex, so
-    // phi = 0 lays the new tile flat against the old one.
-    const nbr = edge.tiles[0];
-    const P = this.verts[this.oppositeVertex(nbr, edge.a, edge.b)];
-    const Pfoot = add(A, mul(e, dot(sub(P, A), e)));
-    let p1 = sub(Pfoot, P);
-    if (len(p1) < 1e-9) return null;
-    p1 = norm(p1);
-    const p2 = norm(cross(e, p1));
-    const phi = phiDeg * RAD;
-    const pos = add(foot, add(mul(p1, h * Math.cos(phi)), mul(p2, h * Math.sin(phi))));
-    return { pos, sideIndex, r1, r2, flip, foot, radius: h, axis: e, basis: [p1, p2] };
-  }
-
-  /**
-   * Attach a tile to an existing edge. This is the single "join" operation.
-   * Returns the new tile index, or -1 if the relation is unsatisfiable.
-   */
-  attach(edge, tileId, phiDeg, flip = false) {
-    const prop = this.proposeVertex(edge, tileId, phiDeg, flip);
-    if (!prop) return -1;
-    const t = byId[tileId];
-    const ci = this.addVertex(prop.pos);
-    // Vertex order must put the right side opposite the right vertex.
-    // sideIndex is the shared edge; its opposite vertex is the NEW one.
-    const v = [];
-    v[prop.sideIndex] = ci;
-    const o1 = (prop.sideIndex + 1) % 3, o2 = (prop.sideIndex + 2) % 3;
-    // side o1 is opposite vertex o1, and |new,B| = sides[o1] => vertex o1 is A... :
-    // |v[o1], v[o2]| must equal sides[sideIndex]; and |v[sideIndex], v[o2]| = sides[o1].
-    if (!prop.flip) { v[o1] = edge.a; v[o2] = edge.b; } else { v[o1] = edge.b; v[o2] = edge.a; }
-    return this.addTile(tileId, v);
-  }
-
-  // ------------------------------------------------------------- diagnostics
-
-  /**
-   * Tile corner angles incident on each vertex.
-   *
-   * `nominal: true` uses the library tile's ideal angles -- what the shell
-   * would be if every seam were exactly its target length. The default uses
-   * the ACTUAL 3D geometry, which is what the body really imposes and what a
-   * pattern has to absorb as darts. The two differ by however much seam strain
-   * the quantiser left behind, which is several per cent, and that is a lot of
-   * degrees once it is summed around a vertex.
-   */
-  angleSums({ nominal = false } = {}) {
+  angleSums() {
     const sums = new Array(this.verts.length).fill(0);
     const counts = new Array(this.verts.length).fill(0);
     for (const tl of this.tiles) {
-      let ang;
-      if (nominal) {
-        ang = byId[tl.tileId].angles;
-      } else {
-        const P = tl.v.map((i) => this.verts[i]);
-        const L = [dist(P[1], P[2]), dist(P[2], P[0]), dist(P[0], P[1])];
-        ang = [0, 1, 2].map((i) => {
-          const a = L[i], b = L[(i + 1) % 3], c = L[(i + 2) % 3];
-          const x = (b * b + c * c - a * a) / (2 * b * c);
-          return Math.acos(x < -1 ? -1 : x > 1 ? 1 : x);
-        });
-      }
+      const P = tl.v.map((i) => this.verts[i]);
+      const L = [dist(P[1], P[2]), dist(P[2], P[0]), dist(P[0], P[1])];
+      const ang = [0, 1, 2].map((i) => {
+        const a = L[i], b = L[(i + 1) % 3], c = L[(i + 2) % 3];
+        const x = (b * b + c * c - a * a) / (2 * b * c);
+        return Math.acos(x < -1 ? -1 : x > 1 ? 1 : x);
+      });
       for (let i = 0; i < 3; i++) { sums[tl.v[i]] += ang[i]; counts[tl.v[i]]++; }
     }
     return { sums, counts };
@@ -289,8 +160,9 @@ export class Assembly {
       boundaryEdges: this.boundaryEdges().length,
       interiorVertices: defects.length,
       dof: 3 * this.verts.length - this.edges.size - 6,
+      // Always from the geometry. A library tile used to report its NOMINAL
+      // area here, which is not the area of the triangle on screen.
       areaCm2: this.tiles.reduce((a, t) => {
-        if (t.tileId) return a + byId[t.tileId].area * this.u * this.u;
         const P = t.v.map((i) => this.verts[i]);
         return a + 0.5 * len(cross(sub(P[1], P[0]), sub(P[2], P[0])));
       }, 0),
@@ -317,16 +189,6 @@ export class Assembly {
     return s;
   }
 
-  /** Tile-count histogram by library id. */
-  tileHistogram() {
-    const h = {};
-    for (const t of this.tiles) {
-      const k = t.tileId || t.label || 'raw';
-      h[k] = (h[k] || 0) + 1;
-    }
-    return h;
-  }
-
   // ---------------------------------------------------------------- exports
 
   toOBJ(comment = '') {
@@ -334,7 +196,7 @@ export class Assembly {
       `# module u = ${this.u} cm; ${this.tiles.length} tiles, ${this.verts.length} vertices`];
     for (const p of this.verts) L.push(`v ${p[0].toFixed(4)} ${p[1].toFixed(4)} ${p[2].toFixed(4)}`);
     for (const t of this.tiles) {
-      L.push(`g ${t.tileId || t.label || 'raw'}`, `f ${t.v[0] + 1} ${t.v[1] + 1} ${t.v[2] + 1}`);
+      L.push(`g ${t.label || 'raw'}`, `f ${t.v[0] + 1} ${t.v[1] + 1} ${t.v[2] + 1}`);
     }
     return L.join('\n') + '\n';
   }
@@ -343,16 +205,31 @@ export class Assembly {
     return JSON.stringify({
       u: this.u,
       verts: this.verts,
-      tiles: this.tiles.map((t) => ({ tileId: t.tileId, v: t.v })),
+      tiles: this.tiles.map((t) => ({ label: t.label, sides: t.sides, v: t.v })),
     });
   }
 
+  /**
+   * A file written before the tile library went (tile-library-todo.md item 3)
+   * carries `tileId` and no `sides`, because the lengths lived in the library.
+   * It still reads: the vertices are in the file, so the sides are measurable
+   * from them, which is what an edge target means now in any case. `tileId` is
+   * accepted and ignored rather than the format changing under files that
+   * already exist (the spec's §6 H3).
+   */
   static fromJSON(s) {
     const o = typeof s === 'string' ? JSON.parse(s) : s;
     const a = new Assembly({ u: o.u });
     a.verts = o.verts.map(cp);
     a.pinned = o.verts.map(() => false);
-    for (const t of o.tiles) a.addTile(t.tileId, t.v);
+    for (const t of o.tiles) {
+      let sides = t.sides;
+      if (!sides) {
+        const P = t.v.map((i) => a.verts[i]);
+        sides = [dist(P[1], P[2]), dist(P[2], P[0]), dist(P[0], P[1])];
+      }
+      a.addRawTile(t.v, sides, t.label || 'raw');
+    }
     return a;
   }
 }

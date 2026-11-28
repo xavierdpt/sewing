@@ -1,107 +1,5 @@
 # 01 — The Geometry
 
-> **Superseded, 2026-11-26.** This document describes the project's initial idea — a
-> garment assembled from a library of standard triangles — and **the project has
-> deviated from it**, per the user. It is kept as history, and as the reason the
-> repository is called a triangulated garment system; it is not a description of what
-> the software does. The current line is cloth pattern pieces drafted, edited on the
-> cutting table, sewn and draped: [13-assembly.md](13-assembly.md),
-> [14-editing.md](14-editing.md), [16-solvers.md](16-solvers.md). Nothing below has
-> been re-measured against the current code.
-
-## 1. The tile library
-
-Start from the 3-4-5 right triangle. Let
-
-- `α = arctan(3/4) = 36.8699°`
-- `β = arctan(4/3) = 53.1301°`
-- `γ = 90°`, and `α + β = 90°` exactly.
-
-Pick a module `u` (I will argue for `u = 2 cm` later) so edges are `3u, 4u, 5u`.
-Everything else in the library is built to share those edge lengths, which is what
-makes tiles interchangeable:
-
-| Tile | Sides (×u) | Angles | Area (×u²) | Note |
-|---|---|---|---|---|
-| Right | 3, 4, 5 | 36.87, 53.13, 90 | 6.00 | the generator |
-| Right (scaled) | 6, 8, 10 | same | 24.0 | coarse regions |
-| Equilateral E3 | 3, 3, 3 | 60, 60, 60 | 3.90 | |
-| Equilateral E4 | 4, 4, 4 | 60, 60, 60 | 6.93 | |
-| Equilateral E5 | 5, 5, 5 | 60, 60, 60 | 10.8 | |
-| Isoceles I(3,3,4) | 3, 3, 4 | 48.19, 48.19, 83.62 | 4.47 | |
-| Isoceles I(4,4,3) | 4, 4, 3 | 67.98, 67.98, 44.05 | 5.56 | |
-| Isoceles I(5,5,3) | 5, 5, 3 | 72.54, 72.54, 34.92 | 7.15 | |
-| Isoceles I(5,5,4) | 5, 5, 4 | 66.42, 66.42, 47.16 | 9.17 | |
-| Isoceles I(5,5,6) | 5, 5, 6 | 53.13, 53.13, 73.74 | 12.0 | = two 3-4-5 joined on the 4-side |
-| Isoceles I(5,5,8) | 5, 5, 8 | 36.87, 36.87, 106.26 | 12.0 | = two 3-4-5 joined on the 3-side |
-| Isoceles I(4,4,5) | 4, 4, 5 | 51.32, 51.32, 77.36 | 6.25 | |
-| Isoceles I(3,3,5) | 3, 3, 5 | 33.56, 33.56, 112.89 | 4.15 | |
-
-Two observations worth keeping:
-
-- The last two isoceles tiles are **compositions** of the 3-4-5, so the library is
-  internally consistent: `I(5,5,6)` is a 3-4-5 mirrored across its short leg, and
-  `I(5,5,8)` across its long leg. Two 3-4-5s on the hypotenuse give a 3×4 rectangle.
-  A coarsening pass in software can therefore always dissolve pairs back into larger
-  faces (see §7).
-- Every angle in the 3-4-5-derived part of the library is an integer combination
-  `mα + nβ`. The equilaterals are the only outsiders, contributing 60°.
-
-## 2. Angle closure: which vertices can be flat
-
-This is the first non-obvious result, and it constrains the whole system.
-
-A vertex where the surface is locally flat requires the incident face angles to sum
-to exactly 360°. Ask: which multisets of library angles do that?
-
-`arctan(3/4)` is **not** a rational multiple of π. (Standard argument: a rational
-multiple of π would make `(4+3i)/5` a root of unity; it is not, since its minimal
-polynomial over ℚ is not cyclotomic. Equivalently, Niven's theorem rules out the
-corresponding cosine value.) So β is not a rational multiple of 90°.
-
-Suppose a vertex uses `a` copies of α, `b` copies of β, `c` right angles, and `d`
-copies of 60°. Substituting `α = 90° − β`:
-
-```
-aα + bβ + 90c + 60d = 360
-(90a − aβ) + bβ + 90c + 60d = 360
-(b − a)β  =  360 − 90a − 90c − 60d
-```
-
-The right-hand side is a rational multiple of 90°; the left is irrational unless
-`b = a`. Therefore:
-
-> **Closure rule.** `b = a`, and `90a + 90c + 60d = 360`, i.e.
-> **`3(a + c) + 2d = 12`.**
-
-(This is verified computationally in `test/run.mjs`, which enumerates all 89 flat-vertex
-multisets of degree ≤ 8 available to the library and confirms that **none** of the pure
-3-4-5 ones uses the two acute angles in unequal numbers.)
-
-Enumerating all flat vertices available to this library:
-
-| a = b | c (90°) | d (60°) | Degree (faces at vertex) | Example |
-|---|---|---|---|---|
-| 0 | 4 | 0 | 4 | four right angles — a flat square grid of 3-4-5s |
-| 1 | 3 | 0 | 5 | one acute pair + three right angles |
-| 2 | 2 | 0 | 6 | two acute pairs + two right angles |
-| 3 | 1 | 0 | 7 | |
-| 4 | 0 | 0 | 8 | all acute, in matched pairs |
-| 0 | 2 | 3 | 5 | two right angles + three equilaterals |
-| 1 | 1 | 3 | 6 | |
-| 2 | 0 | 3 | 7 | |
-| 0 | 0 | 6 | 6 | six equilaterals — the classic flat triangular lattice |
-
-Read practically: **the acute angles of the 3-4-5 must be used in matched pairs around
-any flat vertex.** That is a hard combinatorial rule your solver can exploit as a
-constraint, and it is also a nice physical rule a human can follow at the table: every
-time you put a "36.87 corner" into a vertex you owe it a "53.13 corner".
-
-Generalised to the whole 3-4-5-derived family (where each tile corner contributes some
-`mα + nβ`): **the total α-multiplicity around a vertex must equal the total
-β-multiplicity**, and then `(that common value) + (number of right angles) + ⅔·(number
-of 60° corners) = 4`.
-
 ## 3. Curvature is the point of the whole exercise
 
 For a triangulated surface the **angle defect** at an interior vertex v is
@@ -315,8 +213,7 @@ column is what `tools/sweep.mjs` actually produces.
 
 The estimates were low by 20–40 % because they assumed a 0.4 m² shell; the shape of the
 curve is right. **`u = 2 cm` is the knee**: below it the seam length explodes without
-improving the fit much, above it the faceting gets coarse. See
-[04-software.md](04-software.md) §6 for the full measured table including seam strain.
+improving the fit much, above it the faceting gets coarse.
 
 Nervous System's Kinematics dress, for calibration, used **2,279 panels and 3,316
 hinges** — and was 3D printed as one piece precisely because no one was going to
@@ -389,7 +286,7 @@ triangulation beats every alternative on theory rather than convenience:
 Step 3 is a standard operation (variational shape approximation, planar region
 segmentation, greedy coplanar face merging with a normal-deviation threshold). Step 4
 is the inverse of the usual dart-closing manipulation. Both are implementable in a
-weekend. See [04-software.md](04-software.md) §5.
+weekend.
 
 ## 9. This *is* 3D mesh triangulation — and here is the exact correspondence
 
@@ -412,9 +309,8 @@ be represented exactly, just as an arbitrary grey cannot be represented by black
 white pixels. The fix is the same: **error diffusion.** Assign each vertex the closest
 achievable angle sum, carry the residual to neighbouring vertices, and let the error
 average out over the surface instead of accumulating. A Floyd–Steinberg-flavoured sweep
-over the vertex graph, interleaved with the geometric relaxation of
-[04-software.md](04-software.md) §4, is likely to work far better than a global
-integer program and is ten times easier to write.
+over the vertex graph, interleaved with a geometric relaxation, is likely to work far
+better than a global integer program and is ten times easier to write.
 
 ## 10. Honest limits
 
@@ -437,5 +333,4 @@ integer program and is ten times easier to write.
    treats fabric as paper will propose far more tiles than a human cutter needs. Model
    the shear.
 8. **Asymmetry doubles the work** — but asymmetry is the whole point for an unusual
-   body, so the software must never assume a mirror plane. See
-   [05-physical-kit.md](05-physical-kit.md).
+   body, so the software must never assume a mirror plane.

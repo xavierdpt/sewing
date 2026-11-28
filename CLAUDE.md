@@ -261,8 +261,12 @@ Two standing obligations, from the user, 2026-11-26:
 > `docs/04-software.md` §5 and `docs/05-physical-kit.md`, and it had just been copied
 > into the knowledge tree's root node as the description of the project, because the
 > node was written from `README.md` on the day the tree was installed. The user had to
-> say it. Every one of those is now marked, and the code that serves the old premise is
-> listed in the tree, under "The standard-triangle library is retired".
+> say it. Every one of those was marked that day, and the code that served the old
+> premise was listed in the tree, under "The standard-triangle library is retired".
+> **On 2026-11-28 the user removed it**: the code, the markers, and the retired
+> passages the markers stood over — `todos/tile-library-spec.md`. The marking is the
+> part of this cost that matters, because it is what made the removal a decision
+> rather than an archaeology.
 
 ## 11. Work runs in a cycle between a spec and its todo, and both live in
 `todos/`.
@@ -290,29 +294,78 @@ queue. The first pair is `todos/18-validation.md` with
 ## 12. When the served copy changes, rebuild and restart the container. Yourself.
 
 The run images **bake the page in**, so a running container serves the page of
-whenever it was built. A change under `app/` or `kt/` is done when the
-**served** page has been driven, not the repository's copy:
+whenever it was built. Rebuilding and restarting it is the assistant's job, not
+the user's, and it is not to be reasoned about first: rebuild rather than work
+out whether you need to, because it is cheaper. Judge staleness by content,
+never by the clock. The `start` warning will not save you: it cannot fire for a
+container already running while `app/` changes underneath it.
 
 ```bash
 ./docker/app/appdocker.sh build && ./docker/app/appdocker.sh stop && ./docker/app/appdocker.sh start
-python3 tools/viewshot.py out.png --url http://127.0.0.1:8777
 ```
 
-Rebuild rather than reason about whether you need to; it is cheaper. Judge
-staleness by content, never by the clock. The `start` warning will not save
-you: it cannot fire for a container already running while `app/` changes
-underneath it.
+**Asked to rebuild and start the app, rebuild and start the app — nothing
+else.** No screenshot, no drive of the page, no report on what the page shows.
+That is the whole of the request and the whole of the answer.
+
+Driving the served page is a separate obligation, and it belongs to **changing
+something**, not to starting the container: a change under `app/` or `kt/` is
+done when the served page has been driven with
+`python3 tools/viewshot.py out.png --url http://127.0.0.1:8777`, not when the
+repository's copy has. That is what the acceptance items in `todos/` mean when
+they cite this rule.
 
 > **Cost:** stated by the user, 2026-11-27, after asking three times in one
 > session — `:8777` served a removed control from a 29-minute-old container
 > while I reported it gone, having measured the repository three times and the
 > served page never. The full account is `todos/show-body-todo.md` item 3 and
 > `todos/served-page-spec.md`, which is an entire pair about this same failure,
-> and which I had read that session.
+> and which I had read that session. The second half is the user, 2026-11-28:
+> asked only to rebuild and start the app, I rebuilt it, started it, drove it
+> and reported the readouts — a measurement nobody asked for, taken because
+> this rule read as though every start owed one.
+
+## 13. Search the project, not the directory.
+
+**This repository is 8.5 GB and the text this project wrote is 5.2 MB of it**
+— measured 2026-11-28, `du -csh --exclude=node_modules --exclude=vendor app
+docs todos tools test kt`. The rest is other people's: `src/` is 6.5 G of
+unpacked upstream source, put there by rule 8 on purpose; `sim/` is 1.7 G of
+C-IPC; `kt/node_modules` is 111 M; `.git` is 217 M; `out/` holds `.blend`
+files. The project's own text is one part in sixteen hundred.
+
+So **a recursive search is given its folders, always**, and that is true of the
+dedicated search tools as much as of `grep`:
+
+```bash
+grep -rn 'buildGridShell' app/ tools/ test/ docs/ todos/   # yes
+grep -rn 'buildGridShell' .                                # reads 8.5 GB
+```
+
+A search of `.` is not slow, it is **minutes of disk per call**, and a loop
+that does it five times is five times that. If the whole repository really is
+the question, say why in the same breath, and exclude `src` and `sim` unless
+they are the point.
+
+> **Cost:** stated by the user, 2026-11-28, who asked why the shell was doing
+> so much disk I/O. A link check over six markdown files had been written to
+> shell out to `grep -rn` with `cwd='.'`, in a loop of five, so each pass read
+> several gigabytes of Blender and C-IPC source to find matches in `docs/`.
+> It ran for **nineteen minutes** in the background, over three more items of
+> work, before the user saw the disk and asked. The scoped version that
+> replaced it answers in under a second, and is what the result was taken
+> from.
+>
+> It ran that long because the cleanup was not checked — rule 1, in a place
+> where rule 1 reads like housekeeping rather than like diagnosis. Nothing
+> about how to kill a process is written down here, because nothing about it
+> was unknown.
 
 ## Commands
 
 ```bash
+grep -rn PATTERN app/ docs/ todos/ tools/ test/ kt/   # the project. NEVER `grep -rn . ` (rule 13)
+
 node tools/trace.mjs              # arrange → sew → weld → drape, as numbers
 node tools/trace.mjs --sidecar    # the same, draped by the side-car
 node tools/trace.mjs --obj bad.obj   # dump the triangles the body comes through
@@ -324,7 +377,7 @@ node tools/fabric.mjs --mesh-law  # measured bending length against element size
 node tools/edits.mjs              # every cutting-table edit, and what each costs
 node tools/edits.mjs --darts      # every dart folded shut: the step and the turn
 python3 sim/server.py             # the drape side-car the viewer talks to
-node test/run.mjs                 # the gate. 306 pass / 0 fail
+node test/run.mjs                 # the gate. 291 pass / 0 fail, ~9.5 min
 python3 tools/viewshot.py out.png --eval 'JS'   # the viewer, headless, as a PNG
 python3 tools/viewshot.py out.png --url http://127.0.0.1:8777   # ...the SERVED page, not app/
 cd app && python3 -m http.server 8777     # the viewer, on the host

@@ -135,8 +135,16 @@ export function clearanceReport(asm, surface) {
 
 /**
  * Alternate relaxation with re-quantisation to the tile library until the
- * assignment stops changing -- the full local/global loop. `quantizeFn` is
+ * assignment stops changing -- the full local/global loop. `quantizeFn` was
  * lattice.quantize, passed in to keep this module dependency-free.
+ *
+ * ORPHANED 2026-11-28. `quantize` went with the standard-triangle library
+ * (todos/tile-library-spec.md) and this function has had no caller since: the
+ * page's Settle button, the gate's settle block and the two sweep tools all
+ * either went or moved to plain `relax`. It still compiles, but the third
+ * argument it needs no longer exists anywhere in the project. Kept rather than
+ * deleted because removal is the user's call (CLAUDE.md rule 10); named here so
+ * the next reader does not mistake it for live code.
  */
 export function settle(asm, surface, quantizeFn, {
   rounds = 6, relaxOpts = {}, quantizeOpts = {},

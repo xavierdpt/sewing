@@ -55,8 +55,8 @@ exactly one stage and the wrong tool everywhere else.**
    depending on how you land it. In a tiling, that error is not local: it propagates.
    Edge length *is* the geometry, and velcro refuses to pin it down.
 2. **Registration slop of ±2 mm** on a 60 mm edge is 3 % — and the errors do not
-   cancel, they accumulate around a vertex loop. The closure rule of
-   [01-geometry.md](01-geometry.md) §2 becomes unenforceable.
+   cancel, they accumulate around a vertex loop. The angle-closure rule that made a
+   vertex lie flat becomes unenforceable.
 3. **It stiffens every edge.** Two tapes plus adhesive or stitching gives ~3 mm of
    near-rigid laminate along every seam. You have just welded the hinges of the one
    mechanism whose compliance you were trying to study. The shell becomes a plate
@@ -177,8 +177,7 @@ dovetails, jigsaw nubs, or mortise-and-tenon slots.
   what you get.
 - Reversible indefinitely; felt and neoprene are tough in that mode.
 - Assembly is fast and genuinely pleasant, and the tiles are self-labelling if you
-  engrave the tile ID and edge numbers (do this — see
-  [04-software.md](04-software.md) §6).
+  engrave the tile ID and edge numbers (do this).
 - The cut edge is sealed by the laser, so the "non-fraying material" requirement of
   §7 is satisfied automatically.
 

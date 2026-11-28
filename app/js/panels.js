@@ -18,11 +18,6 @@
 // rather than convenience.
 
 import { sub, add, mul, dot, cross, norm, len, dist, DEG, clamp } from './geom.js';
-// SUPERSEDED PREMISE (2026-11-26): the standard-triangle library is the project's
-// initial idea, which the project has deviated from. An issue here is probably old
-// code that no longer contributes -- but confirm that with the user before acting
-// on it. See CLAUDE.md rule 10 and `app/js/tiles.js`.
-import { byId } from './tiles.js';
 
 const ekey = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
 
@@ -168,7 +163,6 @@ function panelDefects(asm, tiles) {
   const sums = new Map();
   for (const t of tiles) {
     const tl = asm.tiles[t];
-    const tile = byId[tl.tileId];
     const P = tl.v.map((i) => asm.verts[i]);
     // use the ACTUAL geometry, not the nominal library angles, so the dart
     // intake matches the shell that was measured
@@ -489,6 +483,19 @@ export function alignPanel(asm, flat) {
   const my2 = items.reduce((a, it) => a + it.pt.y, 0) / n;
   for (const it of items) cov += (it.pt.y - my2) * (it.y3 - my3);
   if (cov < 0) for (const it of items) { it.pt.y = -it.pt.y; it.pt.x = -it.pt.x; }
+
+  // Handedness is NOT decided here, and does not need to be. The rotation is a
+  // rotation and the flip above is x -> -x AND y -> -y, a 180 degree turn, so
+  // nothing in this function can mirror a panel: it comes out with whatever
+  // handedness `flatten`'s seed triangle carried. That used to be arbitrary --
+  // the seed's vertex order came from the tile library's best-fit permutation,
+  // which includes reflections, and 4 of the 8 bodice gores came out mirrored
+  // (measured 2026-11-28). Since `buildGridShell` stopped snapping
+  // (tile-library-todo.md item 2) the order is the grid's own, and all four
+  // splittings -- [a,b,d], [a,d,c], [a,b,c], [b,d,c] -- wind counter-clockwise
+  // in (u,v), so every panel is handed alike by construction. A panel source
+  // that winds its triangles the other way would mirror its pieces, and this
+  // is the function that would have to notice.
 }
 
 // ------------------------------------------------------------- 4. assemble

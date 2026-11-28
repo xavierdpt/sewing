@@ -1,7 +1,11 @@
 // The body, from tape measurements.
 //
-// This is step one, and it stands alone: no tiles, no gores, no pattern. Get the
+// This comes first, and it stands alone: no gores, no pattern, no cloth. Get the
 // body right and everything downstream is just geometry.
+//
+// It used to say "step one", against a step two that was the tiled shell. That
+// numbering went with the shell (tile-library-todo.md item 5); what follows the
+// body now is drafting a pattern, not building a shell on it.
 //
 // The parameter set is the one a made-to-measure pattern service actually asks
 // for, because those are the measurements a person can take with a tape and a
