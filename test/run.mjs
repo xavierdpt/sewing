@@ -5,7 +5,8 @@ import { Body, SIZE_CHART, BELLY, BUTTOCKS, POSTURE, POSES, SHOULDER_SLOPE, INCH
 import { Assembly } from '../app/js/assembly.js';
 import { buildGridShell } from '../app/js/lattice.js';
 import { relax, worstEdges, clearanceReport, faceClearanceReport } from '../app/js/relax.js';
-import { makePattern } from '../app/js/panels.js';
+import { makePattern, panelHandedness, coarsenStrips, cutPaths, flatten,
+  alignPanel } from '../app/js/panels.js';
 import { patternSVG } from '../app/js/patternsvg.js';
 import { exportPatternJSON, importPatternJSON, sew, drape, fitReport } from '../app/js/patternio.js';
 import { sewFlat } from '../app/js/patternio.js';
@@ -470,6 +471,43 @@ line('pattern round trip: export, sew, drape');
   const json = exportPatternJSON(panels, { gores: 8, rows: 36, ease: 1.0, ...BAND }, shell);
   const reloaded = importPatternJSON(JSON.stringify(json));
   check('pattern JSON round-trips', reloaded.panels.length === 8);
+  // Every piece laid out as seen from OUTSIDE the body. Until 2026-11-28 this
+  // was whatever `flatten`'s seed triangle happened to carry, and 4 of these 8
+  // gores came out mirrored -- congruent, and the wrong piece once the fabric
+  // has a right side. `alignPanel` decides it now; this asserts that it did.
+  // todos/handedness-spec.md.
+  const hands = panels.map((p) => panelHandedness(shell, p.flat));
+  check('every gore is laid out face up, not mirrored',
+    hands.every((h) => h === 1), `${hands.filter((h) => h === 1).length} of ${hands.length}`);
+  // And the rule is doing work, not agreeing with an accident: `flatten` emits
+  // these gores mirrored and `alignPanel` turns them over. Reverse every
+  // triangle's winding and `flatten` emits them the right way up instead --
+  // either way the pattern comes out face up, which is what "enforced" means.
+  {
+    const wound = (flip) => {
+      const sh = buildGridShell(torso, { u: 1, cols: 8, rows: 36, ...BAND, ease: 1.0 });
+      if (flip) {
+        for (const tl of sh.tiles) {
+          [tl.v[1], tl.v[2]] = [tl.v[2], tl.v[1]];
+          [tl.sides[1], tl.sides[2]] = [tl.sides[2], tl.sides[1]];
+        }
+      }
+      const out = { raw: [], aligned: [] };
+      for (const pan of coarsenStrips(sh, { stripWidth: 1 }).panels) {
+        const flat = flatten(sh, pan.tiles, { cuts: cutPaths(sh, pan.tiles, {}).cuts });
+        out.raw.push(panelHandedness(sh, flat));
+        alignPanel(sh, flat);
+        out.aligned.push(panelHandedness(sh, flat));
+      }
+      return out;
+    };
+    const asBuilt = wound(false), reversed = wound(true);
+    check('flatten and the reversed shell disagree before alignPanel runs',
+      asBuilt.raw.every((h) => h === 0) && reversed.raw.every((h) => h === 1),
+      `${asBuilt.raw[0]} vs ${reversed.raw[0]}`);
+    check('and both come out face up after it',
+      asBuilt.aligned.every((h) => h === 1) && reversed.aligned.every((h) => h === 1));
+  }
   // the pattern must say which edge joins which, and which way is up
   check('every seam is identified', reloaded.seams.length === 8, `${reloaded.seams.length}`);
   check('the seams close the tube',
@@ -2111,6 +2149,55 @@ const objOut = shell.toOBJ('relaxed bodice shell');
 check('OBJ export has the right vertex count',
   objOut.split('\n').filter((l) => l.startsWith('v ')).length === shell.verts.length);
 check('JSON round-trips', Assembly.fromJSON(shell.toJSON()).tiles.length === shell.tiles.length);
+// The saved format changed when the tile library went (tile-library-spec.md,
+// hold H3): `toJSON` wrote `tileId` and no side lengths, because the lengths
+// lived in the library. A file written before that has no `sides` -- and must
+// still load, because files like it exist on disk. `fromJSON` measures the
+// sides from the vertices, which are in the file, and ignores `tileId`.
+{
+  const fresh = JSON.parse(shell.toJSON());
+  check('the new format carries its own side lengths',
+    fresh.tiles.every((t) => Array.isArray(t.sides) && t.sides.length === 3)
+    && !('tileId' in fresh.tiles[0]));
+  const old = {
+    u: fresh.u,
+    verts: fresh.verts,
+    tiles: fresh.tiles.map((t) => ({ tileId: 'R345', v: t.v })),   // no `sides`
+  };
+  const back = Assembly.fromJSON(JSON.stringify(old));
+  check('a file saved before the tile library went still loads',
+    back.tiles.length === shell.tiles.length && back.verts.length === shell.verts.length,
+    `${back.tiles.length} triangles, ${back.verts.length} vertices`);
+
+  // What CANNOT be recovered, stated rather than glossed. An edge's target is
+  // the length the cloth was cut to; the vertices are where it is now. The two
+  // agree only while the mesh is unstrained, so measuring sides from vertices
+  // recovers the as-cut lengths of a FRESH grid exactly, and recovers the
+  // DEFORMED lengths of one that has been relaxed or draped. `shell` here has
+  // been relaxed, and its targets are 0.5 cm from its geometry.
+  const virgin = buildGridShell(torso, { u: 2, ...BAND, ease: 0.8 });
+  const vj = JSON.parse(virgin.toJSON());
+  const vback = Assembly.fromJSON(JSON.stringify({
+    u: vj.u, verts: vj.verts, tiles: vj.tiles.map((t) => ({ tileId: 'R345', v: t.v })),
+  }));
+  let worstFresh = 0, worstRelaxed = 0;
+  for (let i = 0; i < vback.tiles.length; i++) {
+    for (let k = 0; k < 3; k++) {
+      worstFresh = Math.max(worstFresh,
+        Math.abs(vback.tiles[i].sides[k] - virgin.tiles[i].sides[k]));
+    }
+  }
+  for (let i = 0; i < back.tiles.length; i++) {
+    for (let k = 0; k < 3; k++) {
+      worstRelaxed = Math.max(worstRelaxed,
+        Math.abs(back.tiles[i].sides[k] - shell.tiles[i].sides[k]));
+    }
+  }
+  check('an unstrained mesh recovers its side lengths exactly',
+    worstFresh < 1e-9, `worst ${worstFresh.toExponential(1)} cm`);
+  check('a strained one recovers the lengths it has, not the ones it was cut to',
+    worstRelaxed > 1e-3, `worst ${worstRelaxed.toFixed(2)} cm apart, as expected`);
+}
 
 line('the body answers its measurements, whatever was built before');
 {

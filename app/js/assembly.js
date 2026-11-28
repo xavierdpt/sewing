@@ -192,8 +192,13 @@ export class Assembly {
   // ---------------------------------------------------------------- exports
 
   toOBJ(comment = '') {
-    const L = [`# triangulated bodice shell${comment ? ' - ' + comment : ''}`,
-      `# module u = ${this.u} cm; ${this.tiles.length} tiles, ${this.verts.length} vertices`];
+    // Said "triangulated bodice shell ... module u = N cm", which named the
+    // tile library's module on a mesh that is usually a sewn garment. The
+    // library went 2026-11-28; `u` survives as the Assembly's cell size and is
+    // reported as that (todos/tile-library-spec.md, hold H2).
+    const L = [`# ${comment || 'triangulated mesh'}`,
+      `# ${this.tiles.length} triangles, ${this.verts.length} vertices;`
+      + ` cell size u = ${this.u} cm`];
     for (const p of this.verts) L.push(`v ${p[0].toFixed(4)} ${p[1].toFixed(4)} ${p[2].toFixed(4)}`);
     for (const t of this.tiles) {
       L.push(`g ${t.label || 'raw'}`, `f ${t.v[0] + 1} ${t.v[1] + 1} ${t.v[2] + 1}`);

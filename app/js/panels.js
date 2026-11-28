@@ -484,18 +484,69 @@ export function alignPanel(asm, flat) {
   for (const it of items) cov += (it.pt.y - my2) * (it.y3 - my3);
   if (cov < 0) for (const it of items) { it.pt.y = -it.pt.y; it.pt.x = -it.pt.x; }
 
-  // Handedness is NOT decided here, and does not need to be. The rotation is a
-  // rotation and the flip above is x -> -x AND y -> -y, a 180 degree turn, so
-  // nothing in this function can mirror a panel: it comes out with whatever
-  // handedness `flatten`'s seed triangle carried. That used to be arbitrary --
-  // the seed's vertex order came from the tile library's best-fit permutation,
-  // which includes reflections, and 4 of the 8 bodice gores came out mirrored
-  // (measured 2026-11-28). Since `buildGridShell` stopped snapping
-  // (tile-library-todo.md item 2) the order is the grid's own, and all four
-  // splittings -- [a,b,d], [a,d,c], [a,b,c], [b,d,c] -- wind counter-clockwise
-  // in (u,v), so every panel is handed alike by construction. A panel source
-  // that winds its triangles the other way would mirror its pieces, and this
-  // is the function that would have to notice.
+  // ---- handedness: lay the panel out as seen from OUTSIDE the body.
+  //
+  // Nothing above this can mirror a panel -- the rotation is a rotation and the
+  // flip is x -> -x AND y -> -y, a 180 degree turn -- so until now a panel came
+  // out with whatever handedness `flatten`'s seed triangle happened to carry.
+  // That was arbitrary while the seed's vertex order came from the tile
+  // library's best-fit permutation, which includes reflections: 4 of the 8
+  // bodice gores came out mirrored, measured 2026-11-28. A mirrored piece is
+  // congruent and still the wrong piece once the fabric has a right side.
+  //
+  // `buildGridShell` now winds every triangle the same way, so the grid's
+  // panels came out alike by luck of construction rather than by rule. This is
+  // the rule. A triangle seen from outside the body winds counter-clockwise
+  // when its stored normal points outward, so the 2D copy must have the same
+  // sign; a panel whose triangles disagree with that is mirrored in x.
+  // todos/handedness-spec.md.
+  let hand = 0;
+  for (const t of flat.tiles) {
+    const v = asm.tiles[t].v;
+    const q = flat.pts.get(t);
+    if (!q || !q[v[0]] || !q[v[1]] || !q[v[2]]) continue;
+    const P = v.map((i) => asm.verts[i]);
+    const n = cross(sub(P[1], P[0]), sub(P[2], P[0]));
+    // the outward reference `tileNormal` uses when it has no surface: radial
+    // from the body's axis, which is Y
+    const cx = (P[0][0] + P[1][0] + P[2][0]) / 3;
+    const cz = (P[0][2] + P[1][2] + P[2][2]) / 3;
+    const out = n[0] * cx + n[2] * cz;
+    const A = q[v[0]], B = q[v[1]], C = q[v[2]];
+    const s2 = (B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y);
+    if (out !== 0 && s2 !== 0) hand += Math.sign(out) * Math.sign(s2);
+  }
+  // x alone: mirroring y as well would undo the up-flip decided above
+  if (hand < 0) for (const it of items) it.pt.x = -it.pt.x;
+}
+
+/**
+ * Is this flattened panel laid out as seen from outside the body?
+ *
+ * The invariant `alignPanel` enforces, exposed so the gate can assert it
+ * instead of trusting that it was applied. Returns the fraction of the panel's
+ * triangles that agree, which is 1 for a correctly handed panel and 0 for a
+ * mirrored one -- never something in between, because flattening a panel is
+ * rigid and cannot mirror one triangle without mirroring all of them.
+ */
+export function panelHandedness(asm, flat) {
+  let agree = 0, total = 0;
+  for (const t of flat.tiles) {
+    const v = asm.tiles[t].v;
+    const q = flat.pts.get(t);
+    if (!q || !q[v[0]] || !q[v[1]] || !q[v[2]]) continue;
+    const P = v.map((i) => asm.verts[i]);
+    const n = cross(sub(P[1], P[0]), sub(P[2], P[0]));
+    const cx = (P[0][0] + P[1][0] + P[2][0]) / 3;
+    const cz = (P[0][2] + P[1][2] + P[2][2]) / 3;
+    const out = n[0] * cx + n[2] * cz;
+    const A = q[v[0]], B = q[v[1]], C = q[v[2]];
+    const s2 = (B.x - A.x) * (C.y - A.y) - (C.x - A.x) * (B.y - A.y);
+    if (out === 0 || s2 === 0) continue;
+    total++;
+    if (Math.sign(out) === Math.sign(s2)) agree++;
+  }
+  return total ? agree / total : 1;
 }
 
 // ------------------------------------------------------------- 4. assemble

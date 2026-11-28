@@ -208,17 +208,35 @@ Each of these is reachable from the library but **not proven dead**, so under
   than deleted**, and the asking was the error — a broken instrument in the
   tree is not a decision to defer. See
   [tile-library-todo.md](tile-library-todo.md) item 11.
-- **H2. `params.module`.** It names the tile size, but `exportOBJ` reads it for
-  the OBJ's comment and filename (`bodice-shell-u2.obj`), and **E** survives
-  for garments. The parameter stays until the export's naming is decided.
-- **H3. `Assembly.toJSON`/`fromJSON`'s `tileId` field.** The serialised form
-  carries `tileId` per triangle. Any saved file on anyone's disk has it. The
-  reader keeps accepting it and ignoring it, rather than the format changing
-  under files that already exist.
-- **H4. `docs/01-geometry.md` beyond §1–§2.** §8 is the strip-unfold argument
-  the *pattern* path rests on, cited from `app/js/main.js:1840`, and the
-  curvature sections are not tile-specific. Only §1–§2 are cut; the rest is
-  read before anything else in that file is touched.
+- **H2. `params.module` — RESOLVED 2026-11-28, removed.** It named the tile
+  size, and the only thing still reading it was `exportOBJ`, for a filename
+  (`bodice-shell-u2.obj`) that was wrong twice over: what **E** exports is
+  usually a sewn garment, not a bodice shell, and no module sizes it. The OBJ
+  is now named after what is in hand — `loadedName`, else `garment`, else
+  `mesh` — and `Assembly.toOBJ`'s header reports the mesh's own cell size
+  instead of "module u". `params.module` is gone.
+- **H3. The saved format — RESOLVED 2026-11-28, and its limit written down.**
+  `toJSON` writes `label` and `sides` and no `tileId`; `fromJSON` accepts a
+  file that has `tileId` and no `sides`, and measures the sides from the
+  vertices, which are in the file. Four gate checks hold it, and they state
+  what **cannot** be recovered: an edge's target is the length the cloth was
+  *cut* to, and the vertices are where it is *now*. Those agree only while the
+  mesh is unstrained. So an old file of a fresh grid recovers its lengths
+  **exactly (0.0e+0 cm)**, and an old file of a relaxed or draped mesh recovers
+  the lengths it has, **0.54 cm from the ones it was cut to**. That is a real
+  loss for old files of deformed meshes, and it is stated rather than
+  glossed.
+- **H4. The surviving prose — RESOLVED 2026-11-28, reworded not deleted.**
+  `docs/01-geometry.md` §3–§10 and `docs/03-prior-art.md` kept speaking the
+  library's vocabulary: "tile it with the library", "without leaving the
+  library", "the library needs the 3-4-5 at two scales", "your tile library".
+  The mathematics under those sentences is still true and still cited, so the
+  sentences were reworded to stand without a catalogue — the closure rule
+  reference became the property it names, adaptive sizing became a statement
+  about halving a cell quartering its area, and the seam-allowance algebra
+  became "a triangle with edges 3k, 4k, 5k". `03-prior-art.md` now says in two
+  lines that it was written against the first premise and does not depend on
+  it. Nothing was deleted; the one remaining mention is that note.
 
 An item moves out of this list only when the user says so, and then it becomes
 a numbered item in the todo, never a silent edit.

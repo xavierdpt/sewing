@@ -394,9 +394,9 @@ about. The spec's §0b is the rule; §6 is where the doubts collect.
       | | what it is | waiting on |
       |---|---|---|
       | **H1** | ~~`tools/sweep.mjs` and `tools/ease_sweep.mjs`, left broken~~ | **resolved by item 11: both fixed, nothing deleted** |
-      | **H2** | `params.module`, kept because `exportOBJ` reads it for the OBJ's comment and filename | whether **E**'s naming should stop mentioning a module size |
-      | **H3** | `tileId` accepted and ignored by `Assembly.fromJSON`; a file with no `sides` has them measured from its vertices | nothing, unless the saved format is revised |
-      | **H4** | `docs/01-geometry.md` beyond sections 1–2, and `docs/03-prior-art.md`, which still name the tile library | whether mathematics and a prior-art survey written around the premise should also go |
+      | **H2** | ~~`params.module`~~ | **resolved by item 12: removed, the OBJ named after what is in hand** |
+      | **H3** | ~~`tileId` accepted and ignored~~ | **resolved by item 12: four gate checks, including what cannot be recovered** |
+      | **H4** | ~~`01-geometry.md` 3–10 and `03-prior-art.md`~~ | **resolved by item 12: reworded, nothing deleted** |
 
       Two more were added by the work rather than by the plan, and are named
       in the spec's §3 rather than §6: the flattened pattern's handedness is
@@ -454,6 +454,55 @@ about. The spec's §0b is the rule; §6 is where the doubts collect.
       **Measured:** `node test/run.mjs` **291 PASS / 0 FAIL**; both tools run;
       the page loads with no error and `typeof globalThis.settle` is now
       `undefined`.
+
+- [x] **12. Settle H2, H3 and H4. DONE 2026-11-28.** The user: *"Then do H2,
+      H3, H4 ... why are you asking ? Just do it."* All three were decisions I
+      had parked; none needed a decision from anyone once looked at.
+
+      - **H2 — `params.module` removed.** Its last reader was `exportOBJ`,
+        naming the file `bodice-shell-u2.obj` — wrong twice, since **E**
+        usually exports a sewn garment and no module sizes it. The OBJ is now
+        `${loadedName || 'garment' || 'mesh'}.obj`, and `Assembly.toOBJ`'s
+        header reports the mesh's own cell size rather than "module u".
+      - **H3 — the format, with its limit measured.** Four checks in the gate:
+        the new form carries `sides` and no `tileId`; an old file with
+        `tileId` and no `sides` still loads; **an unstrained mesh recovers its
+        lengths exactly, 0.0e+0 cm**; and a strained one recovers the lengths
+        it *has*, **0.54 cm from the ones it was cut to**.
+        **The first version of that last check asserted exact recovery and
+        failed**, and it was right to. An edge target is the as-cut length and
+        the vertices are the deformed state; they agree only while the mesh is
+        unstrained. My H3 note had said "an old file still reads" without that
+        caveat. The checks now assert both halves, including the one that is a
+        loss.
+      - **H4 — the surviving prose reworded, not deleted.**
+        `docs/01-geometry.md` §3–§10 and `docs/03-prior-art.md` still said
+        "tile it with the library", "without leaving the library", "the library
+        needs the 3-4-5 at two scales", "your tile library". The mathematics
+        under them is true and still cited, so each sentence was reworded to
+        stand without a catalogue. `03-prior-art.md` gains two lines saying it
+        was written against the first premise and does not depend on it.
+
+      *Acceptance:* the spec's §6, which now has **no open holds**.
+
+- [x] **13. Fix the two defects this pair named. DONE 2026-11-28.** Each got
+      its own pair, since they are new subjects rather than items on this
+      queue (rule 11):
+
+      - **[handedness-spec.md](handedness-spec.md)** — `alignPanel` now decides
+        handedness instead of inheriting it, `panelHandedness` exposes the
+        invariant, and the gate asserts the rule is *doing work* rather than
+        agreeing with an accident. **It mirrors every gore relative to this
+        morning's output**: `flatten` emits them face down and nothing used to
+        turn them over.
+      - **[table-camera-spec.md](table-camera-spec.md)** — `topDown()` records
+        the camera and `hide()` restores it, so **T** then **J** no longer
+        leaves the garment off-screen. Measured as three numbers, not judged
+        from a picture: `65.19, 19.91, 152.46` after **K**, over the table
+        after **T**, and back to `65.19, 19.91, 152.46` after **J**.
+
+      **The gate is 291 -> 298 pass / 0 fail**, seven checks added: four for
+      the format, three for handedness. Written into `CLAUDE.md`.
 
 ## Done
 

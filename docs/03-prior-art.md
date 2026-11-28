@@ -1,9 +1,13 @@
 # 03 — Has This Been Tried?
 
 Yes, repeatedly, from several directions that mostly do not cite each other. Nobody
-appears to have built exactly what you are describing — *a reusable physical kit of
-standard triangles, joined reversibly, used as a fitting instrument for non-standard
-bodies* — but every component of it exists somewhere.
+appears to have built exactly what you are describing — *a garment built on the body
+as a triangulated surface and only then unfolded into a pattern, as a fitting
+instrument for non-standard bodies* — but every component of it exists somewhere.
+
+This survey was written in 2026-10 against the project's first premise, a physical
+kit of standard triangles. That premise went on 2026-11-28; the prior art did not,
+and nothing below depends on it.
 
 ## 1. Nervous System — Kinematics (2013–present)
 
@@ -15,8 +19,8 @@ The closest thing to your idea, done digitally.
 - Each panel is rigid; *in aggregate they behave as a continuous fabric*, and the
   textile is deliberately **non-uniform** — rigidity, drape, flex, porosity and pattern
   are all varied across the garment. That is the single most important design idea in
-  the whole project and it maps directly onto your tile library: vary tile size and
-  type by region.
+  the whole project, and it is exactly the adaptive triangulation of
+  [01-geometry.md](01-geometry.md) §6: vary cell size by region.
 - Called "4D printing" because a folding algorithm compresses the model to fit the
   print volume and it unfurls when removed.
 - **Kinematics Cloth** is a web app where you sketch and sculpt a garment in real time,

@@ -115,7 +115,17 @@ export class PatternTable {
     this._build();
   }
 
-  hide() { this.group.visible = false; return this; }
+  /** Leave the table, and put the camera back where `topDown()` found it. */
+  hide() {
+    this.group.visible = false;
+    if (this._savedView) {
+      this.camera.position.copy(this._savedView.pos);
+      this.controls.target.copy(this._savedView.target);
+      this.controls.update();
+      this._savedView = null;
+    }
+    return this;
+  }
 
   get visible() { return this.group.visible; }
 
@@ -197,10 +207,28 @@ export class PatternTable {
     this.group.add(this.preview);
   }
 
-  /** Look straight down at the table: the 2D view, without a second pane. */
+  /**
+   * Look straight down at the table: the 2D view, without a second pane.
+   *
+   * Remembers where the camera was first, so `hide()` can put it back. Without
+   * that, **T** then **J** left the camera pointed straight down at an empty
+   * table while the garment hung off-screen on the body, with the HUD
+   * reporting it correctly all the while -- measured 2026-11-28, and the same
+   * fault `docs/17-interface.md` records for the Cusick drape test.
+   * todos/table-camera-spec.md.
+   */
   topDown() {
     const o = this.origin;
     const cx = o[0] + this.spanCm[0] / 2;
+    // only the FIRST move is remembered: pressing `d` twice, or orbiting at
+    // the table and pressing it again, must not overwrite the body view with
+    // another table view.
+    if (!this._savedView) {
+      this._savedView = {
+        pos: this.camera.position.clone(),
+        target: this.controls.target.clone(),
+      };
+    }
     this.controls.target.set(cx, o[1], o[2]);
     this.camera.position.set(cx, o[1] + Math.max(this.spanCm[0], 80), o[2] + 0.01);
     this.controls.update();

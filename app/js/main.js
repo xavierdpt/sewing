@@ -134,7 +134,6 @@ function frameOn(centre, radiusCm) {
 
 const params = {
   formName: 'form',           // what a saved dress form is called
-  module: 2.0,                // u, cm
   // Ease must clear the chord sag of a flat tile over a curved region --
   // h^2/(8R), so ~1.25 cm for an 8 cm tile over a 10 cm radius bust. Less than
   // that and the body pokes through the facets, which is correct behaviour but
@@ -1977,11 +1976,21 @@ function tryOnCurrent() {
   withBusy('drafting…', () => drapePattern(currentPattern()));
 }
 
+/**
+ * Whatever is on the body, as an OBJ.
+ *
+ * It used to be named `bodice-shell-u<module>.obj` after the tile library's
+ * module size, which was wrong twice over once the shell went
+ * (todos/tile-library-spec.md, hold H2): what **E** exports is usually a sewn
+ * garment, not a bodice shell, and no module sizes it. Named after what is
+ * actually in hand instead.
+ */
 function exportOBJ() {
-  const blob = new Blob([asm.toOBJ(`parametric u=${params.module}cm`)], { type: 'text/plain' });
+  const name = loadedName || (garment ? 'garment' : 'mesh');
+  const blob = new Blob([asm.toOBJ(name)], { type: 'text/plain' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `bodice-shell-u${params.module}.obj`;
+  a.download = `${name}.obj`;
   a.click();
   URL.revokeObjectURL(a.href);
 }

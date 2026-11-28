@@ -106,8 +106,8 @@ Taking the cases honestly, one at a time.
 
 **Full / half / quarter circle skirt.** This is an annulus (or sector) in the plane.
 `K = 0` everywhere, including at the waist and hem; all the flare is *boundary*
-geodesic curvature. You can tile it with the library — the closure rule above gives you
-plenty of flat vertices — and you will have achieved nothing except adding ~20 m of
+geodesic curvature. You can triangulate it — the plane is flat at every vertex, so
+nothing constrains you — and you will have achieved nothing except adding ~20 m of
 seams to a shape you could have cut with a piece of string and a pencil. The classical
 construction (waist radius `r = C/2π` for a full circle, `C/π` for a half circle) is
 already optimal. **Verdict: no.**
@@ -124,8 +124,8 @@ kind of thing geometry alone will get wrong.
 **Trumpet / mermaid / fishtail / godet flare.** *Here triangles win.* The flare region
 is genuinely hyperbolic: you need `Σθ > 360°` at vertices along a band. In conventional
 drafting this is done by slashing and inserting godets — discrete, ad hoc, and hard to
-grade. With a tile library it becomes continuous and controllable: seed one extra
-equilateral per vertex along a ring and you have added a measured amount of negative
+grade. With a triangulated shell it becomes continuous and controllable: seed one extra
+equilateral triangle per vertex along a ring and you have added a measured amount of negative
 curvature. You can grade flare smoothly from nothing at the knee to extreme at the hem
 by varying the insertion density. Hyperbolic crochet ruffles are the craft precedent and
 they are *exactly* this construction. **Verdict: yes, and better than the traditional
@@ -143,7 +143,7 @@ legitimate but not advantageous.**
 
 ```
 neck ─┐
-      │  TRIANGULATED SHELL      (bodice, 3-4-5 + isoceles, rigid, measured on the body)
+      │  TRIANGULATED SHELL      (bodice, rigid, measured on the body)
 waist ─┤  ←── curvature bookkeeping is closed off at this seam
       │  DEVELOPABLE / QUAD SKIRT (cones, gores, bias quads; triangles only in flare bands)
 hem  ─┘
@@ -190,11 +190,10 @@ a 2 cm module forces 2.5 cm. The only way to have both a close fit and a managea
 tile count is **adaptive sizing** — small tiles at the bust and shoulder, large ones
 over the back.
 
-So an *adaptive* tiling is essential: ~25 mm edges at the bust and shoulder, 60–110 mm
-over the back and midriff. This is precisely why the library needs the 3-4-5 at two
-scales (`3u/4u/5u` and `6u/8u/10u`) and why `u = 1 cm` (fine) and `u = 2 cm` (coarse)
-is the right pair of modules — the coarse tile is exactly four fine tiles in area, so
-regions can be refined by subdivision without leaving the library.
+So an *adaptive* triangulation is essential: ~25 mm edges at the bust and shoulder,
+60–110 mm over the back and midriff. Halving the cell size quarters its area, so a
+fine region is exactly a subdivision of a coarse one and the two meet without a
+remesh — which is what makes `u = 1 cm` and `u = 2 cm` a workable pair.
 
 Tile counts for a bodice shell. The parametric torso in `app/js/body.js` measures
 **0.60 m²** from hip to neck, and the tiled shell comes out at 0.62–0.67 m² depending
@@ -223,7 +222,7 @@ assemble that by hand.
 
 This is the finding that should shape the whole project.
 
-For a tile scaled by `k` from 3-4-5 (edges `3k, 4k, 5k`), area is `6k²` and perimeter
+For a triangle with edges `3k, 4k, 5k`, area is `6k²` and perimeter
 is `12k`. With a seam allowance `s` on every edge, the fabric consumed by allowances
 per tile is `12k·s`, so
 
