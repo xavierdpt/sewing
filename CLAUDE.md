@@ -363,13 +363,6 @@ they are the point.
 
 ## 14. Always commit on the main branch.
 
-No feature branches. Do not offer one.
-
-> **Cost:** asked to commit on 2026-11-28, I branched, committed three times,
-> and said so afterwards. Every commit in this repository is on `master`,
-> which was there to be read. The branch came from Claude Code's own standing
-> guidance, which is not in this repository and the user cannot see it.
-
 ## Commands
 
 ```bash
