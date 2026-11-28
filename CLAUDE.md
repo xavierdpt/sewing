@@ -361,6 +361,32 @@ they are the point.
 > about how to kill a process is written down here, because nothing about it
 > was unknown.
 
+## 14. This project commits to `master`. No branches.
+
+Work lands on `master`, as every commit in this repository's history has. **Do
+not create a feature branch**, and do not offer one: there is one line of
+development and one person on it, and a branch adds a merge to think about in
+exchange for an isolation nobody needs here.
+
+Committing is still only on the user's word, and rules 0 and 6 still gate it —
+checkpoint the tree, run `node test/run.mjs`, before, not after.
+
+**And the rule behind the rule: a default from the assistant's own
+instructions is not a decision this project made.** Claude Code's standing
+guidance says to branch when committing on the default branch. That guidance
+is not in this repository, the user cannot read it, and nothing here asked for
+it. Where the two differ, this file wins. Where this file is **silent**, the
+repository's own history is the evidence of how the project works — and if
+that is unclear, the question is asked rather than a default applied quietly.
+
+> **Cost:** asked to commit the tile-library removal on 2026-11-28, I created
+> the branch `remove-tile-library`, committed three times to it, and reported
+> it afterwards. The user: *"When did I ask for a new branch ?"* They had not.
+> Every prior commit in this repository is on `master`, which was there to be
+> read. Reporting a decision after taking it is not the same as it being the
+> user's, and the fix was a fast-forward and a deleted branch — cheap this
+> time precisely because `master` had not moved.
+
 ## Commands
 
 ```bash
