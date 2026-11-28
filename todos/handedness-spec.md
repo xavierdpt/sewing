@@ -68,3 +68,13 @@ up, and the garment's right side is its outside.
 3. `node test/run.mjs` is green at its new count, recorded here and in
    `CLAUDE.md`. Run before committing (rule 6).
 4. The pattern is otherwise unchanged: 8 panels, 8 seams, the same areas.
+
+**Criterion 4 did not cover the arrangement, and it should have.** It asks
+whether the pattern changed and not whether anything downstream reads the
+handedness this pair had just reversed. One thing does: `layOut` maps pattern
+`+x` onto the body's `+u`, so from this change onwards **J** laid every gore
+back-to-front and **W** could not close its seams — measured 2026-11-28, 296
+stitches a mean of 28.93 cm apart where a flipped arrangement starts them 9.45
+cm apart. The convention here is right and stands; the turn belongs to the
+arrangement, and that is
+[arrange-handedness-spec.md](arrange-handedness-spec.md).

@@ -381,7 +381,7 @@ node tools/fabric.mjs --mesh-law  # measured bending length against element size
 node tools/edits.mjs              # every cutting-table edit, and what each costs
 node tools/edits.mjs --darts      # every dart folded shut: the step and the turn
 python3 sim/server.py             # the drape side-car the viewer talks to
-node test/run.mjs                 # the gate. 298 pass / 0 fail, ~9.5 min
+node test/run.mjs                 # the gate. 304 pass / 0 fail, ~9.5 min
 python3 tools/viewshot.py out.png --eval 'JS'   # the viewer, headless, as a PNG
 python3 tools/viewshot.py out.png --url http://127.0.0.1:8777   # ...the SERVED page, not app/
 cd app && python3 -m http.server 8777     # the viewer, on the host

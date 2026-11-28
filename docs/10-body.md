@@ -222,15 +222,21 @@ silently started pointing somewhere else on the body, so landmarks now have name
 
 ```js
 body.landmarkV('waist')      // not 2/7, and no longer 2/7
-body.band('skirt')           // { vLo, vHi } from knee to waist
-body.bandArea('bodice')      // 0.525 m2, vs 0.822 m2 for the whole body
+body.band('skirt')           // { vLo, vHi } from crotch to waist
+body.bandArea('bodice')      // 0.531 m2, vs 0.822 m2 for the whole body
 ```
 
-`band()` knows `bodice`, `skirt`, `dress`, `torso` and `full`. All three draft cleanly
-off the same body:
+`band()` knows five bands, and the viewer offers them as `covers` in the `pattern`
+folder: `bodice` (low hip → neck), `skirt` (crotch → waist), `dress` (crotch →
+neck), `torso` (low hip → shoulder) and `full`. **`full` is the same band as
+`dress`** — both are `['crotch', 'neck']` — so it is a name with no behaviour of
+its own. All five draft cleanly off the same body, and none of them reaches below
+the crotch, because that is where the surface stops.
 
-`band()` knows `bodice` (low hip → nape), `skirt` (crotch → waist), `dress`
-(crotch → nape), `torso` and `full`.
+Measured on the page, 2026-11-28, on the default EU 38 body: `bodice` is `vLo`
+0.1231 to `vHi` 0.8769, 56.6 cm of height and 0.531 m2; `skirt` 0.0120 to 0.3213,
+25.0 cm and 0.230 m2; `dress` and `full` 0.0120 to 0.8769, 63.8 cm and 0.602 m2;
+`torso` 0.1231 to 0.7658, 52.3 cm and 0.457 m2.
 
 ## 6. Arms, shoulders and poses
 

@@ -24,6 +24,7 @@
 // test/run.mjs can assert on it under plain node.
 
 import { RAD, DEG } from './geom.js';
+import { panelUVReversed } from './panels.js';
 
 // --------------------------------------------------------------- the model
 
@@ -258,6 +259,22 @@ export function defaultPlacements(pattern, surface, { standoffCm = 6, radiusCm =
     y: panelTopY(panel, surface, vHi),
     radius: R,
     wrapRadius: R,
+    // A piece drawn face up is laid onto the body face OUT, so it has to be
+    // turned over on the way. `alignPanel` draws a gore as seen from outside
+    // the body (handedness-spec.md), which makes its x run against the body's
+    // u, while `placePanel` sends +x to increasing u -- so without this every
+    // gore lands back to front and presents the wrong edge to each neighbour.
+    // Measured: 296 stitches starting a mean of 28.93 cm apart, against 9.45
+    // cm flipped, and W could not close a seam
+    // (todos/arrange-handedness-spec.md section 1).
+    //
+    // Asked per piece, not assumed: `flaredSkirtPattern` never passes through
+    // `alignPanel`, so its panels are drawn the other way up and must be left
+    // alone -- 0 of 280 triangles reversed per skirt panel against 72 of 72
+    // per gore. A piece whose points carry no uv is left alone too; there is
+    // nothing for it to be consistent with, and `panelStation` is already
+    // falling back to the panel's index for it.
+    flip: panelUVReversed(panel) > 0.5,
   }));
   return { placements, axis: [cx, 0, cz], radiusCm: R };
 }

@@ -5,8 +5,8 @@ import { Body, SIZE_CHART, BELLY, BUTTOCKS, POSTURE, POSES, SHOULDER_SLOPE, INCH
 import { Assembly } from '../app/js/assembly.js';
 import { buildGridShell } from '../app/js/lattice.js';
 import { relax, worstEdges, clearanceReport, faceClearanceReport } from '../app/js/relax.js';
-import { makePattern, panelHandedness, coarsenStrips, cutPaths, flatten,
-  alignPanel } from '../app/js/panels.js';
+import { makePattern, panelHandedness, panelUVReversed, coarsenStrips, cutPaths,
+  flatten, alignPanel } from '../app/js/panels.js';
 import { patternSVG } from '../app/js/patternsvg.js';
 import { exportPatternJSON, importPatternJSON, sew, drape, fitReport } from '../app/js/patternio.js';
 import { sewFlat } from '../app/js/patternio.js';
@@ -507,6 +507,60 @@ line('pattern round trip: export, sew, drape');
       `${asBuilt.raw[0]} vs ${reversed.raw[0]}`);
     check('and both come out face up after it',
       asBuilt.aligned.every((h) => h === 1) && reversed.aligned.every((h) => h === 1));
+  }
+  // A piece drawn face up is laid onto the body face OUT, so `layOut` has to
+  // turn it over -- and only the pieces that need it. The two cases must not
+  // be treated alike: a gore comes out of `alignPanel` with its x against the
+  // body's u, and a flared-skirt panel never passes through `alignPanel` at
+  // all. todos/arrange-handedness-spec.md.
+  {
+    const skirtWaistV = torso.landmarkV('waist');
+    const skirtPat = flaredSkirtPattern({
+      panels: 4, waistCm: waistRing(torso, { waistV: skirtWaistV, ease: 1.0 }).circumferenceCm,
+      hemCm: 160, lengthCm: 55, edge: 4.0, waistV: skirtWaistV,
+    });
+    const goreRev = reloaded.panels.map((pn) => panelUVReversed(pn));
+    const skirtRev = skirtPat.panels.map((pn) => panelUVReversed(pn));
+    check('a gore is drawn face up: its u runs against its x',
+      goreRev.every((r) => r === 1), `${goreRev.join(' ')}`);
+    check('a flared-skirt panel is drawn the other way up',
+      skirtRev.every((r) => r === 0), `${skirtRev.join(' ')}`);
+    // and the placement acts on that, rather than flipping everything
+    const laidGore = layOut(reloaded, torso, { standoffCm: 6 });
+    const laidSkirt = layOut(skirtPat, torso, { standoffCm: 6 });
+    check('layOut turns the gores over and leaves the skirt alone',
+      laidGore.placements.every((pl) => pl.flip === true)
+      && laidSkirt.placements.every((pl) => pl.flip === false));
+    // The gap the sewing has to close. This is the check that would have
+    // caught the defect: the flip is worth nothing unless it brings the two
+    // sides of every seam together, and W cannot close a quarter-turn.
+    const gaps = (laid) => {
+      const g = laid.stitches.map((st) => dist(laid.asm.verts[st.a], laid.asm.verts[st.b]));
+      return { mean: g.reduce((a, x) => a + x, 0) / g.length, max: Math.max(...g) };
+    };
+    const g1 = gaps(laidGore);
+    console.log(`  arranged gores: ${laidGore.stitches.length} stitches, mean gap `
+      + `${g1.mean.toFixed(2)} cm, max ${g1.max.toFixed(2)} cm`);
+    check('the arranged gores start close enough to sew', g1.mean < 12,
+      `${g1.mean.toFixed(2)} cm`);
+    // non-vacuous: the same arrangement without the flip, which is what the
+    // page did until 2026-11-28 -- 28.93 cm, a quarter of the standoff
+    // circumference, and W stalled without closing a seam
+    {
+      const verts = laidGore.asm.verts;
+      reloaded.panels.forEach((pn, pi) => {
+        const placed = arrange.placePanel(pn, { ...laidGore.placements[pi], flip: false },
+          laidGore.axis);
+        for (let i = 0; i < placed.length; i++) verts[laidGore.offsets[pi] + i] = placed[i];
+      });
+      const g0 = gaps(laidGore);
+      check('and unflipped they start a quarter-turn apart', g0.mean > 25,
+        `${g0.mean.toFixed(2)} cm`);
+    }
+    const g2 = gaps(laidSkirt);
+    console.log(`  arranged skirt: ${laidSkirt.stitches.length} stitches, mean gap `
+      + `${g2.mean.toFixed(2)} cm, max ${g2.max.toFixed(2)} cm`);
+    check('the arranged skirt is unchanged', g2.max < 18, `${g2.max.toFixed(2)} cm`);
   }
   // the pattern must say which edge joins which, and which way is up
   check('every seam is identified', reloaded.seams.length === 8, `${reloaded.seams.length}`);

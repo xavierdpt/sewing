@@ -549,6 +549,64 @@ export function panelHandedness(asm, flat) {
   return total ? agree / total : 1;
 }
 
+/**
+ * Does this pattern piece's `(u, v) -> (x, y)` map reverse orientation?
+ *
+ * `panelHandedness` above answers the same question against the shell the
+ * panel was flattened from, which is what the gate has while a pattern is
+ * being drafted. This one answers it from the FINISHED piece -- a panel of an
+ * exported pattern, whose points carry their `uv` and nothing else -- because
+ * that is all `layOut` has when it decides which way round to lay a piece
+ * down (todos/arrange-handedness-spec.md section 4).
+ *
+ * Returns the fraction of the piece's triangles that are reversed, so 1 for a
+ * piece drawn face up -- `alignPanel` turns every gore over, and the body's
+ * (u, v) is left-handed against the page -- and 0 for one drawn face down,
+ * which is what `flaredSkirtPattern` emits, never having passed through
+ * `alignPanel`. Like `panelHandedness` it is 1 or 0 and never between, since
+ * flattening is rigid. `null` means the question does not apply: no `uv` on
+ * the points, or no triangle with usable area.
+ *
+ * `u` is unwrapped about the piece's circular mean before the sign is taken. A
+ * gore that straddles u = 0 has values near 0 and near 1, and regressing
+ * across that wrap inverts the sign -- the mistake that gave the first
+ * handedness reading of this project backwards (19-todo.md).
+ */
+export function panelUVReversed(panel) {
+  const pts = panel.pts;
+  if (!pts || !panel.tris) return null;
+  const withUV = [];
+  for (const q of pts) if (q && q.uv) withUV.push(q.uv[0]);
+  if (!withUV.length) return null;
+  const si = withUV.reduce((t, u) => t + Math.sin(u * 2 * Math.PI), 0);
+  const co = withUV.reduce((t, u) => t + Math.cos(u * 2 * Math.PI), 0);
+  let mean = Math.atan2(si, co) / (2 * Math.PI);
+  mean -= Math.floor(mean);
+  // u relative to the piece's own middle, in (-0.5, 0.5]
+  const U = pts.map((q) => {
+    if (!q || !q.uv) return null;
+    let d = q.uv[0] - mean;
+    while (d > 0.5) d -= 1;
+    while (d < -0.5) d += 1;
+    return d;
+  });
+  let reversed = 0, total = 0;
+  for (const t of panel.tris) {
+    const [i, j, k] = t;
+    if (U[i] === null || U[j] === null || U[k] === null) continue;
+    const du1 = U[j] - U[i], dv1 = pts[j].uv[1] - pts[i].uv[1];
+    const du2 = U[k] - U[i], dv2 = pts[k].uv[1] - pts[i].uv[1];
+    const dx1 = pts[j].x - pts[i].x, dy1 = pts[j].y - pts[i].y;
+    const dx2 = pts[k].x - pts[i].x, dy2 = pts[k].y - pts[i].y;
+    const detUV = du1 * dv2 - dv1 * du2;
+    const detXY = dx1 * dy2 - dy1 * dx2;
+    if (Math.abs(detUV) < 1e-12 || Math.abs(detXY) < 1e-12) continue;
+    total++;
+    if (Math.sign(detUV) !== Math.sign(detXY)) reversed++;
+  }
+  return total ? reversed / total : null;
+}
+
 // ------------------------------------------------------------- 4. assemble
 
 /** Build every panel of a shell, flattened and ready to lay out. */
