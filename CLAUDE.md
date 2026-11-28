@@ -363,7 +363,7 @@ they are the point.
 
 ## 14. Always commit on the main branch.
 
-## 15. A rule is one line. The account of what it cost goes in `todos/`.
+## 15. A rule is one line.
 
 ## Commands
 
