@@ -267,9 +267,12 @@ runs its tests, and a run image with `python3` and the page.
 
 The page is baked into the run image rather than mounted, so editing `app/js/` and
 reloading wants the host server above. The wasm the image serves is compiled in the
-build image, not taken from the committed `app/wasm/` — measured byte-identical to it
-on 2026-11-26. `docker/knowledge-tree/` is a *different* pair of images, for the
-knowledge tree's own browser on `:3001`, and serves none of this.
+build image. `app/wasm/` is no longer committed (2026-11-29): it is written by
+`src/sewcloth/build.sh` on a host and by this image in the container, so the page's
+solver is always built from the `sewcloth.c` beside it rather than stored next to it.
+The two were measured byte-identical on 2026-11-26, back when there were two.
+`docker/knowledge-tree/` is a *different* pair of images, for the knowledge
+tree's own browser on `:3001`, and serves none of this.
 
 Keys, read off the handler rather than off the help strip. The strip said
 `T try on` and omitted `X` until 2026-11-28, when it was checked key by key

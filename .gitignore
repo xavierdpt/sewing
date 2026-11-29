@@ -15,6 +15,14 @@ src/*
 # build outputs: blend files, profiles, draped meshes
 out/
 
+# The page's wasm. Built by src/sewcloth/build.sh, which writes it straight
+# here, and by the docker build image. It was COMMITTED until 2026-11-29, which
+# meant two files that were equal only until somebody forgot -- and by then the
+# committed pair was six weeks older than the source it claimed to be built
+# from. An artifact with a source in the same repository should be built, not
+# stored: there is then only one of it and no question which is which.
+app/wasm/
+
 # knowledge tree: the database is committed; its WAL side-files are not
 docs/knowledge.db-wal
 docs/knowledge.db-shm

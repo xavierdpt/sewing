@@ -52,6 +52,24 @@ emcc -O3 -msimd128 src/sewcloth.c -o build/sewcloth.mjs \
   -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT='web' \
   -s ALLOW_MEMORY_GROWTH=1
 
+# THE PAGE'S COPY IS WRITTEN HERE, NOT MAINTAINED BESIDE THIS ONE.
+#
+# app/js/wasmcloth.js loads ../wasm/sewcloth.mjs, so the artifact has to sit in
+# app/ for `cd app && python3 -m http.server` and for tools/viewshot.py's
+# default path, which serves app/ straight from the repository. It used to be
+# committed and updated by hand, which meant two files that were only equal
+# until somebody forgot: on 2026-11-29 the committed pair was six weeks older
+# than the source and nobody could tell by looking. Now every build overwrites
+# it, so they cannot drift apart.
+#
+# The guard is for the docker build image, whose context is src/sewcloth/ alone
+# and which has no app/ to write to; Dockerfile.run copies out of build/ there.
+APP_WASM="$HERE/../../app/wasm"
+if [ -d "$APP_WASM" ]; then
+  cp build/sewcloth.mjs build/sewcloth.wasm "$APP_WASM/"
+  echo "== copied into app/wasm/ (the page's copy is derived, never edited)"
+fi
+
 ls -la build/sewcloth.wasm build/sewcloth.mjs build/sewcloth.cjs \
   | awk '{print "  "$9": "$5" bytes"}'
 
