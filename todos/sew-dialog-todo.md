@@ -3,6 +3,31 @@
 The queue for [sew-dialog-spec.md](sew-dialog-spec.md). Newest on top; an item
 is marked done, never deleted, and the spec references it back (rule 11).
 
+- [x] **5. The button is named `Start` and `Stop`** — done 2026-11-29, asked
+      for by the user on reading item 1: *"I ask for the button to be named
+      Start / Stop, I don't understand why I see 'sew the seams' / 'stop where
+      it is' instead."* It had been given the menu entry's own wording, which
+      is the sentence the person has just read on the way in, repeated inside
+      the window it opened; the request had said *"a button to start/stop the
+      sewing"* and I read it as a description of the function rather than as
+      the name. No key in brackets either: the entry that opens the window
+      carries `[W]` already.
+
+      `sewRunCtl.name('Start')` and `syncSewButton`'s two strings, in
+      `main.js`. **Driven on the served page** after a rebuild (rule 12): the
+      dialog's rows read `Start | sewing speed, cm/s | thread strength,
+      gram-force | stitch slacker than cloth, x | count a seam closed within,
+      cm | force open seams shut (the old way) | colour the stitches by`; with
+      the pieces laid out, the button was clicked **while labelled `Start`** —
+      *sewing 134 stitches on 7 seam(s): 13.4 cm to take up at 4 cm/s* — the
+      label read **`Stop`** once the pass was running, and clicking it there
+      gave *stopped: 9.2 cm still to take up* and **`Start`** again.
+
+      The spec's §2 table and its *"One button"* paragraph, and
+      `17-interface.md`'s sentence about the label, say `Start` / `Stop` now;
+      tree node **31** likewise. Item 2's readings below are left as they were
+      measured, with the labels of that hour.
+
 - [x] **4. Correct the documents and the tree** — done 2026-11-29, in the same
       turn as the change (rule 10, rule 0).
 

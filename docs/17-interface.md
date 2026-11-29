@@ -345,8 +345,9 @@ heading named after the key that had already left for this menu, which is
 Two things follow, and both are the command's three consequences read
 backwards: **the `actions` entry does light and the entry does carry the dot**
 while the window is open, because a dialog is a thing on screen; and **the
-button's label is the phase**, `sew the seams [W]` or `stop where it is [W]`,
-synced from `updateHUD` beside `MenuBar.setBrand`, because a pass also ends
+button's label is the phase**, `Start` or `Stop` — the user's own words, after
+the first version repeated the menu entry's wording inside the window it opens
+— synced from `updateHUD` beside `MenuBar.setBrand`, because a pass also ends
 when the stall detector stops it and a button reading *stop* over a still
 garment is a lie about the next press. The panel fell from **76 rows to 70**,
 read off the served container; the section kept `select` and `move the

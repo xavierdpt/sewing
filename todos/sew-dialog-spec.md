@@ -46,7 +46,7 @@ Seven rows: the button, then the six numbers in the order the folder had them.
 
 | row | what it is |
 |---|---|
-| `sew the seams [W]` / `stop where it is [W]` | `toggleSewing` — the one button, both directions |
+| `Start` / `Stop` | `toggleSewing` — the one button, both directions |
 | `sewing speed, cm/s` | `params.sewSpeedCmPerSec`, live onto `sim.opts` |
 | `thread strength, gram-force` | `params.maxTensionGf`, live onto `sim` |
 | `stitch slacker than cloth, x` | `params.stitchSoftness`, live onto `sim.alphaStitch` |
@@ -58,14 +58,22 @@ Seven rows: the button, then the six numbers in the order the folder had them.
 existed, so opening the window puts the action under the pointer rather than
 under six sliders.
 
-**One button, and its label is the phase.** `toggleSewing` is already a
-toggle, so a start button and a stop button would be two rows for one
-function. The label cannot be fixed, because a pass ends without anyone
-pressing anything — the stall detector stops it when the seams stop getting
+**One button, named `Start` and `Stop`.** The user, 2026-11-29, on reading the
+first version: *"I ask for the button to be named Start / Stop, I don't
+understand why I see 'sew the seams' / 'stop where it is' instead."* It had
+been given the menu entry's own wording, which is the sentence the person just
+read on the way in, repeated inside the window it opened; `Start` and `Stop`
+are what the request said and what a transport control is called. The key is
+not bracketed into it, because the entry that opens the window already carries
+`[W]`.
+
+`toggleSewing` is already a toggle, so a start button and a stop button would
+be two rows for one function. The label cannot be fixed, because a pass ends
+without anyone pressing anything — the stall detector stops it when the seams stop getting
 closer, and `pauseSewing` runs from `X` as well — so a button reading *stop*
 over a garment that is no longer sewing is a lie about what the next press
-does. `syncSewButton` reads `assembling.phase` and is called from
-`updateHUD`, beside `MenuBar.setBrand`, for the reason that comment gives:
+does. `syncSewButton` reads `assembling.phase`, writes `Stop` while a pass runs and
+`Start` otherwise, and is called from `updateHUD`, beside `MenuBar.setBrand`, for the reason that comment gives:
 everything that changes what is in hand calls `updateHUD`, so the label
 cannot disagree with the garment. It compares before it writes, so a HUD paint
 that changes nothing touches no DOM.

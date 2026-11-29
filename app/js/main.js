@@ -2717,11 +2717,15 @@ const sewDialog = dialogGUI({
 const fSew = sewDialog.gui;
 // The button first, because it is what the entry was before this dialog
 // existed: open the window and the action is under the pointer, not under six
-// sliders. Its label is the phase -- `pauseSewing` and the stall detector can
-// both end a pass without anyone pressing anything, so a fixed label would be
-// a lie about what the next press does (`syncSewButton`, called from
-// `updateHUD`).
-const sewRunCtl = fSew.add({ w: toggleSewing }, 'w').name('sew the seams [W]');
+// sliders. **`Start` and `Stop`**, in the user's words, 2026-11-29: *"I ask
+// for the button to be named Start / Stop"* -- it was first written with the
+// entry's own wording, `sew the seams` / `stop where it is`, which is the
+// menu's sentence repeated inside the window it opens. The label is still the
+// phase and not the press: `pauseSewing` and the stall detector can both end a
+// pass with nobody pressing anything, so a button left reading `Stop` over a
+// still garment would be a lie about what the next press does
+// (`syncSewButton`, called from `updateHUD`).
+const sewRunCtl = fSew.add({ w: toggleSewing }, 'w').name('Start');
 fSew.add(params, 'sewSpeedCmPerSec', 0.25, 20, 0.25).name('sewing speed, cm/s')
   .onChange((v) => { if (sim) sim.opts.sewSpeedCmPerSec = v; });
 fSew.add(params, 'maxTensionGf', 5, 1000, 5).name('thread strength, gram-force')
@@ -2736,8 +2740,7 @@ fSew.add(params, 'stitchColour', ['tension', 'seam']).name('colour the stitches 
 /** Say what the next press does: start a pass, or stop the one that is running. */
 let sewRunLabel = '';
 function syncSewButton() {
-  const label = assembling && assembling.phase === 'stitching'
-    ? 'stop where it is [W]' : 'sew the seams [W]';
+  const label = assembling && assembling.phase === 'stitching' ? 'Stop' : 'Start';
   if (label === sewRunLabel) return;        // called once per HUD paint
   sewRunLabel = label;
   sewRunCtl.name(label);
