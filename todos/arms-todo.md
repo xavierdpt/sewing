@@ -22,6 +22,37 @@ bent, and the shoulders able to shrug. The spec's §1 is what exists, §2 the fi
 targets, §4 the missing parameters and §7 the seven questions only the user can
 settle.
 
+- [x] **3. Record the bones-envelope-volume option. DONE 2026-11-29.** At the
+      user's instruction — *"Ok, well that seems like an option, so record this
+      as an option"* — spec **§7a**, and candidate **(e)** added to §7
+      question 1, which now has five. **Recorded as an option, not as a
+      decision**: nothing is queued for it.
+
+      What the section settles, so it is not re-derived: the three ingredients
+      map to pinning constraints, a strain-limited membrane and a global volume
+      constraint; the first two **exist** (`sc_set_pinned`,
+      `sc_set_strain_limit` with 6.1 % adopted from a tensile measurement) and
+      the third is **absent from the whole project** —
+      `grep -rn -i 'volume|pressure|incompress' app/js tools test src/sewcloth`
+      returns nothing, 2026-11-29. So the missing piece is one constraint,
+      `sc_set_volume` with an `sc_volume()` readout, of the same shape as the
+      strain limiter.
+
+      Two findings in it that were not in the question. **A simulated envelope
+      does not lose the `(u, v)` annotation** — if it starts as the parametric
+      grid, vertex ids carry `(u, v)` through any deformation, so `landmarkV`,
+      `band()` and the exact gore unfold survive, which is what separates option
+      (e) from (c) and (d) and which the tree's *The body is two
+      representations* says is the property at stake. And **the inverse problem
+      is the risk**, not the forward one: `build()` bisects rings against a
+      virtual tape analytically, and with a solve in the loop what the person
+      types is the measurement of the settled result, so the bisection acquires
+      a solve per iteration at an unknown cost.
+
+      No code changed and no tree node was written: the option is a proposal
+      under consideration, and §7a's field names come from the web, which is not
+      a source for a node (rule 0). Committed on `master`.
+
 - [x] **1. Document the current state, the target, the parameters and the
       outside material. DONE 2026-11-29.** The spec, `todos/arms-spec.md`, in
       full: §1 the one-capsule arm and the ring-geometry shoulder as they stand,

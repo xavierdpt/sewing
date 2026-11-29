@@ -339,7 +339,7 @@ bunny. Three consequences:
 
 Rule 0: these are not to be settled by picking one. Each changes what gets built.
 
-1. **How is the limb represented?** The four candidates, in increasing cost:
+1. **How is the limb represented?** The five candidates, in increasing cost:
    (a) **more capsules** — upper arm + tapered forearm, two angles plus
    `elbowFlex`; keeps every existing code path, cannot do T1's continuous
    silhouette or T4's stretch; (b) **a swept surface** with its own `(s, θ)`
@@ -347,7 +347,95 @@ Rule 0: these are not to be settled by picking one. Each changes what gets built
    armscye; (c) **a skinned mesh** generated from the measurements — the games
    answer, and what T1 literally asks for; (d) **an imported CC0 base mesh**
    fitted to the measurements, which is the MakeHuman route and which the
-   project's premise (§2) argues against.
+   project's premise (§2) argues against; (e) **a simulated envelope over
+   bones**, which is §7a.
+## 7a. Option (e): bones, a strain-limited envelope, and a volume constraint
+
+**From the user, 2026-11-29**, recorded as an option and not as a decision:
+
+> *"it should be doable with some control points for parts that are closed to
+> bones, an enveloppe that is a kind of extensible material, and simulation for
+> the content inside that must redistributes within these constraints"*
+
+Three ingredients, each of which is a known construction, and the body is then
+not a surface that is *evaluated* but one that is *settled*.
+
+| the ingredient | the field's name for it | state in this project |
+|---|---|---|
+| control points near the bones | attachment / pinning constraints on a skeleton | `sc_set_pinned` exists; the bones exist as the arm and leg capsules |
+| an envelope of extensible material | a membrane with a **strain limit** | **built and measured.** `sc_set_strain_limit(max_strain, passes, tol)`; 6.1 % adopted for woven from a tensile measurement, `app/js/cloth.js:75`–86 |
+| content inside, redistributing | a global **volume (overpressure) constraint** | **missing.** `grep -rn -i 'volume\|pressure\|incompress' app/js tools test src/sewcloth` returns nothing, 2026-11-29 |
+
+### Why it is cheaper here than it sounds
+
+The envelope is a cloth simulation of a **closed** surface, and this project
+owns a cloth solver that is validated against stock Blender as its oracle and
+sixty times faster than it: `src/sewcloth`, with implicit integration, hinge
+bending, strain limiting, SDF collision and self-collision
+(`src/sewcloth/include/sewcloth.h` is the whole contract). **The body would run
+on the same solver as the garment.**
+
+What is missing is one constraint: signed volume by the divergence theorem over
+the closed mesh, whose per-vertex gradient is the sum of the adjacent triangle
+area-normals. One scalar and one projection pass — the same shape as the strain
+limiter already in there. Call it `sc_set_volume(target_cm3, stiffness)` with an
+`sc_volume()` readout, because a constraint that will not say what it achieved
+cannot be checked.
+
+### It keeps what §2 says must be kept
+
+This is the property that makes option (e) different from (c) and (d), and it
+was not obvious: **a simulated envelope does not lose the `(u, v)`
+annotation.** If the envelope *starts* as the parametric grid, vertex ids carry
+`(u, v)` through any deformation, so `landmarkV`, `band()` and the one-cell-wide
+gore unfold all survive — see the tree's *The body is two representations* for
+why those are the properties at stake. What is lost is the closed form:
+`point(u, v)` becomes barycentric evaluation on the deformed mesh, and `girthAt`
+a plane intersection rather than an analytic ring.
+
+### The two risks, which are the reason this is staged
+
+- **The inverse problem.** `build()` bisects each ring's scale until a virtual
+  tape reads what was typed — instant, because it is analytic, and gated to
+  0.047 cm across eleven sizes. With a simulation in the loop, what the person
+  types is the measurement of the **settled** result, not of the rest shape, so
+  the bisection acquires a solve per iteration. This is the part most likely to
+  need a different method than bisection (solve a rest shape once, then
+  warm-start) and the part whose cost is unknown.
+- **Regression against a tuned system.** Rule 6. The solver's constants were set
+  by measurement against the drop test, and this project has already lost that
+  test's settle to an added positional correction. A volume constraint competing
+  with the strain limiter is the same risk, and the gate is what would catch it.
+
+### The order it would be done in, if it is chosen
+
+Nothing here is queued: items 3 onward would change a tuned system and add a
+solver capability, which is a change to the project and so is proposed, not
+performed (rule 3's shape).
+
+1. `tools/arms.mjs` — the baseline (todo item 2), before anything is built.
+2. `sc_set_volume` / `sc_volume()`, with the drop test and the gate re-run
+   before any caller exists.
+3. The envelope on the **torso alone**, closed at neck and crotch — the SDF
+   already caps those ends so its sign flood cannot leak, so the closure is
+   half solved. Accepted when the body still re-measures to what was typed and
+   the gores still flatten exactly.
+4. **One limb**: upper arm and forearm, bones as capsules, envelope continuous
+   across the elbow. This is where T3 and T4 become measurements — forearm
+   girth monotone to the wrist, and elbow girth and the path over the olecranon
+   growing with flexion, against the ≈+40 % posterior skin strain of §5.4.
+5. **The shoulder girdle** last: scapulohumeral rhythm (§5.3) is a coupling
+   between bones, not a property of the envelope, and it is cleanest to add
+   once the envelope is trusted.
+
+### Where it sits against the field
+
+Position-based skinning and implicit skinning (§5.2) exist because linear blend
+skinning narrows a bend and dual quaternion skinning bulges it. Option (e)
+routes around both by making volume a **constraint** rather than an artefact of
+a blend, which is why the two artefact names in §5.2 are what to look for in
+its first render.
+
 2. **Does the torso surface change when the arm moves, or only the arm?**
    T2 can be had cheaply — move the joint and the shoulder *ring* with
    `armRaise` — or properly, by deforming the surface near the armscye. The
