@@ -99,7 +99,8 @@ app/
     drapewasm.js        drape in the page: one solve, same shape as drapeRemote
     sewwasm.js          sew in the page: a frame at a time, deliberately not drapewasm
     table.js            the cutting table
-    dockui.js           the menubar, its menus and its floating dialogs (docs/17)
+    dockui.js           the menubar, its menus, its floating dialogs and the
+                        toolbar under the bar (docs/17)
     main.js             the only file that imports three.js
 sim/                    THE DRAPE SIDE-CAR -- see docs/16-solvers.md
   server.py             stdlib HTTP: POST /drape, GET /health
@@ -277,8 +278,10 @@ against the handler and corrected with the actions menu
 and the agreement was driven, not read. **`K` and `T` are entries on the
 actions menu as well as keys** — `draft, sew and hang it [K]` and `put the
 pieces on the table [T]`, moved there from the panel on 2026-11-29 — which
-leaves `space`, `U`, `D` and `C` as the keys whose only control is still
-a row in the panel — `A` left it on 2026-11-29 with the rest of `select` and
+leaves `space`, `D` and `C` as the keys whose only control is still
+a row in the panel — `U` left it on 2026-11-29 for the cutting table's
+toolbar, where `undo [U]` is an entry on the `the table ▾` dropdown
+([cutting-table-dialog-spec.md](../todos/cutting-table-dialog-spec.md)) — `A` left it on 2026-11-29 with the rest of `select` and
 `move the selection`, for the window `J` opens
 ([arrange-dialog-spec.md](../todos/arrange-dialog-spec.md)). **`W` has a button of its own as well**, in the `sew the
 seams` dialog that the actions menu's `2. sew / stop the seams [W]` entry

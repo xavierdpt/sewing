@@ -2230,6 +2230,7 @@ function updateHUD(opts = {}) {
   bar.setBrand(loadedName || '(unsaved)');
   syncSewButton();
   syncArrangeDialog();
+  syncTableUI();
   if (table && table.visible) {
     const r = table.report();
     const row = (k, v, c = '') => `<tr><td>${k}</td><td class="${c}">${v}</td></tr>`;
@@ -2440,8 +2441,13 @@ function refreshGUI() {
 
 const gui = new GUI({ title: 'bodice', width: 430 });
 // clear of the menubar
-gui.domElement.style.top = 'var(--bar-h)';
-gui.domElement.style.maxHeight = 'calc(100vh - var(--bar-h))';
+// ...and below the toolbar when one is up. These are INLINE, so they beat
+// `.lil-gui.autoPlace` in index.html, which says the same thing: the first
+// version of the toolbar changed only the stylesheet and the panel did not
+// move an inch while the HUD did (measured on the served page, 2026-11-29).
+// Two places saying one thing is one of them being read.
+gui.domElement.style.top = 'calc(var(--bar-h) + var(--toolbar-h))';
+gui.domElement.style.maxHeight = 'calc(100vh - var(--bar-h) - var(--toolbar-h))';
 // ------------------------------------------------------------ the body
 //
 // The body was one folder with five subfolders in it, which is the panel's
@@ -3118,10 +3124,16 @@ function sayPlanned(id) {
   alert(msg);
 }
 
-const fTable = gui.addFolder('the cutting table -- edit the pieces');
+// `the cutting table -- edit the pieces` was a folder of thirteen rows here
+// until 2026-11-29, standing in the panel whether there was a table or not.
+// Its tools are the toolbar below, its tool settings the window that follows
+// the tool, and its eight tool-less controls the toolbar's dropdown -- all
+// three of them on screen only while there are pieces on the table
+// (todos/cutting-table-dialog-spec.md). The folder is the fifth of the
+// fifteen original sections to leave the panel.
 
-// What each gesture means, so the menu says it rather than naming a verb and
-// leaving the drag to be guessed at.
+// What each gesture means, so the toolbar's tooltips say it rather than
+// naming a verb and leaving the drag to be guessed at.
 const TOOL_GESTURE = {
   select: 'select -- drag to orbit',
   dart: 'dart -- drag from the apex outwards',
@@ -3132,64 +3144,22 @@ const TOOL_GESTURE = {
   split: 'cut in two -- drag the line to cut along',
   join: 'join -- press one piece, release on another',
 };
-const toolOptions = {};
-for (const id of IMPLEMENTED) toolOptions[TOOL_GESTURE[id] || id] = id;
-for (const t of PLANNED) if (t.kind === 'gesture') toolOptions[`${t.label} (not built)`] = t.id;
-fTable.add(params, 'tool', toolOptions).name('tool')
-  .onChange((v) => {
-    if (table) table.tool = v;
-    if (isPlanned(v)) sayPlanned(v);
-    updateHUD();
-  });
-fTable.add(params, 'mirrorMode', {
-  'cut 2, one reversed': 'copy',
-  'open out on the fold': 'fold',
-  'flip this piece over': 'flip',
-}).name('what mirror does').onChange((v) => { if (table) table.mirrorMode = v; });
-fTable.add(params, 'joinToleranceCm', 0.05, 3, 0.05)
-  .name('join: refuse past, cm')
-  .onChange((v) => { if (table) table.joinToleranceCm = v; });
-fTable.add(params, 'intakeDeg', 2, 45, 1).name('dart intake, degrees')
-  .onChange((v) => { if (table) table.intakeDeg = v; });
-fTable.add(params, 'spreadDeg', 2, 60, 1).name('spread, degrees')
-  .onChange((v) => { if (table) table.spreadDeg = v; });
-fTable.add({ u: () => { if (table && table.undo()) updateHUD(); } }, 'u').name('undo [U]');
-fTable.add({ d: () => { if (table) table.topDown(); } }, 'd').name('look down at the table');
-fTable.add({ x: () => { if (table) table.hide(); } }, 'x').name('clear the table');
-
-// The edits that are not a gesture. Each one goes through `table.command`,
-// which is the same machinery a drag goes through -- snapshot, operation,
-// `check()`, report -- so an undo undoes these too.
-fTable.add({ go: () => {
-  if (!table) return;
-  const r = table.command('true-darts');
-  if (!r) return;
-  console.log(`trued ${r.trued} of ${r.darts} darts: step `
-    + `${r.stepBeforeCm.worst} -> ${r.stepAfterCm.worst} cm, turn `
-    + `${r.turnBeforeDeg.worst} -> ${r.turnAfterDeg.worst} deg at the worst dart`);
-  if (r.failed.length) console.warn('could not true:', r.failed.join('; '));
-} }, 'go').name('true the darts');
-
-fTable.add({ go: () => {
-  if (!table) return;
-  // the fit test: the same edits, cut into a piece drafted for the body as it
-  // stands now. Change the body, press this, and the pattern follows.
-  const onto = currentSkirtPattern({ fresh: true });
-  const r = table.command('replay', { onto });
-  if (!r) return;
-  table.show(r.pattern, { origin: [55, 0, 0] });
-  loadedPattern = r.pattern;
-  console.log(`replayed ${r.applied} edits onto a freshly drafted skirt`
-    + `${r.skipped.length ? `, ${r.skipped.length} skipped: ${r.skipped.join(' | ')}` : ''}`);
+/**
+ * Choose a tool. ONE path, whichever surface picked it.
+ *
+ * The toolbar's buttons are the only surface now, and this stays a function
+ * rather than being folded into the button's handler because the thing it
+ * does is not "light a button": it is to set `table.tool` beside `params.tool`
+ * and say what a planned tool is waiting on. A second caller that did four of
+ * those five things is rule 9's failure in miniature.
+ */
+function setTool(v) {
+  params.tool = v;
+  if (table) table.tool = v;
+  if (isPlanned(v)) sayPlanned(v);
+  refreshGUI();
   updateHUD();
-} }, 'go').name('replay these edits onto this body');
-
-fTable.add(params, 'seamAllowanceCm', 0.5, 3, 0.1).name('allowance: seams, cm')
-  .onChange(() => applyAllowance());
-fTable.add(params, 'hemAllowanceCm', 0.5, 6, 0.1).name('allowance: hem, cm')
-  .onChange(() => applyAllowance());
-fTable.add(params, 'grainDeg', 0, 180, 1).name('grain on piece 1, degrees')
-  .onChange((v) => { if (table) table.command('grain', { panelIndex: 0, degrees: v }); });
+}
 
 /**
  * The allowance is a property of the pattern, not of the printer.
@@ -3207,6 +3177,210 @@ function applyAllowance() {
     top: params.seamAllowanceCm,
     bottom: params.hemAllowanceCm,
   });
+}
+
+// ------------------------------------------------- the cutting table's toolbar
+//
+// A tool is picked constantly, is not a number, and is useless until there are
+// pieces on the table -- so it is a button on a strip that appears with the
+// table, not a row that stands in the panel all day
+// (todos/cutting-table-dialog-spec.md sections 1 and 2). The user, 2026-11-29:
+// *"the tools must appear in a toolbar"*, and *"Toolbars live under the menu
+// bar"*.
+const tableBar = bar.toolbar({ id: 'table' });
+
+// Generated from the same two lists the dropdown reads, so a PLANNED tool
+// still appears before it works -- the discipline docs/14-editing.md section 4
+// records. The button carries the tool's NAME and `TOOL_GESTURE`'s sentence is
+// its tooltip: `select`, not `select -- drag to orbit`, which is the habit
+// todos/arrange-dialog-spec.md section 6 named and left for this pair.
+const TOOL_LABEL = {
+  select: 'select', dart: 'dart', spread: 'spread', turn: 'turn',
+  move: 'move', mirror: 'mirror', split: 'cut in two', join: 'join',
+};
+/** The gesture, without the name the button already carries. */
+function toolHint(id) {
+  const g = TOOL_GESTURE[id];
+  if (!g) return '';
+  const i = g.indexOf(' -- ');
+  return i < 0 ? g : g.slice(i + 4);
+}
+for (const id of IMPLEMENTED) {
+  tableBar.tool({ id, label: TOOL_LABEL[id] || id, hint: toolHint(id), run: setTool });
+}
+for (const t of PLANNED) {
+  if (t.kind !== 'gesture') continue;
+  tableBar.tool({
+    id: t.id, label: `${t.label} (not built)`, hint: toolHint(t.id), run: setTool,
+  });
+}
+
+// The eight controls that belong to no tool: five commands and three numbers.
+// A dropdown holds buttons -- `.menu-pop` is a list of `.menu-item`s -- so the
+// three numbers cannot be entries, and they are not tool settings either:
+// `applyAllowance`'s own comment says the allowance is a property of the
+// PATTERN. They get a small dialog, listed in the same dropdown, which is what
+// `Menu` already does for the bar (todos/cutting-table-dialog-spec.md §4).
+const tableMenu = tableBar.menu({ id: 'table-cmds', label: 'the table' });
+tableMenu.command({
+  label: 'undo [U]', run: () => { if (table && table.undo()) updateHUD(); },
+  hint: 'the pattern is snapshotted before every operation, fifty deep -- commands included',
+});
+tableMenu.command({
+  label: 'look down at the table', run: () => { if (table) table.topDown(); },
+  hint: 'snap the camera to an orthographic view straight down: true distances, no foreshortening',
+});
+tableMenu.command({
+  label: 'clear the table', run: () => { if (table) { table.hide(); updateHUD(); } },
+  hint: 'put the camera back and leave the cutting table',
+});
+// The edits that are not a gesture. Each one goes through `table.command`,
+// which is the same machinery a drag goes through -- snapshot, operation,
+// `check()`, report -- so an undo undoes these too.
+tableMenu.command({
+  label: 'true the darts',
+  hint: "square each dart's legs so the two halves meet when it is folded shut",
+  run: () => {
+    if (!table) return;
+    const r = table.command('true-darts');
+    if (!r) return;
+    console.log(`trued ${r.trued} of ${r.darts} darts: step `
+      + `${r.stepBeforeCm.worst} -> ${r.stepAfterCm.worst} cm, turn `
+      + `${r.turnBeforeDeg.worst} -> ${r.turnAfterDeg.worst} deg at the worst dart`);
+    if (r.failed.length) console.warn('could not true:', r.failed.join('; '));
+  },
+});
+tableMenu.command({
+  label: 'replay these edits onto this body',
+  hint: 'the fit test: the same edits, cut into a piece drafted for the body as it stands now',
+  run: () => {
+    if (!table) return;
+    const onto = currentSkirtPattern({ fresh: true });
+    const r = table.command('replay', { onto });
+    if (!r) return;
+    table.show(r.pattern, { origin: [55, 0, 0] });
+    loadedPattern = r.pattern;
+    console.log(`replayed ${r.applied} edits onto a freshly drafted skirt`
+      + `${r.skipped.length ? `, ${r.skipped.length} skipped: ${r.skipped.join(' | ')}` : ''}`);
+    updateHUD();
+  },
+});
+
+// Listed in the dropdown, so it can be got back, so it CLOSES normally: the
+// opposite of the tool dialog, which is pinned because nothing lists it
+// (todos/cutting-table-dialog-spec.md §3 and §4).
+const allowanceDialog = dialogGUI({
+  id: 'table-allowance', label: 'allowance and grain', title: 'allowance and grain',
+  menu: tableMenu, width: 430,
+  hint: 'what the pattern carries into the SVG: the seam and hem allowances, '
+      + 'and the grain line -- edits like any other, undone by U',
+});
+const fAllow = allowanceDialog.gui;
+fAllow.add(params, 'seamAllowanceCm', 0.5, 3, 0.1).name('allowance: seams, cm')
+  .onChange(() => applyAllowance());
+fAllow.add(params, 'hemAllowanceCm', 0.5, 6, 0.1).name('allowance: hem, cm')
+  .onChange(() => applyAllowance());
+// Still `piece 1`, and still wired to `panelIndex: 0` -- 19-todo.md's
+// "house error in miniature". Moving it does not widen it, and the label is
+// what stops it being read as the pattern's grain
+// (todos/cutting-table-dialog-spec.md §7).
+fAllow.add(params, 'grainDeg', 0, 180, 1).name('grain on piece 1, degrees')
+  .onChange((v) => { if (table) table.command('grain', { panelIndex: 0, degrees: v }); });
+
+/**
+ * The setting of the tool in hand, and nothing else.
+ *
+ * Four of the eight tools have one number or one choice, and four have none.
+ * The user, 2026-11-29: *"the other settings must only appear when they are
+ * relevant to the selected tools"* -- and, of the four with nothing: *"The
+ * settings dialog must say the tool has no parameter."* So the window never
+ * stands empty and never vanishes; it answers.
+ *
+ * Each entry is a function rather than a row, because the dialog's contents
+ * are REBUILT on every change of tool -- `fillDialogGUI`, the same gesture the
+ * measurement form uses on a unit change, which reassigns `dlg.gui` so
+ * `refreshGUI` keeps reaching it.
+ */
+const TOOL_SETTING = {
+  dart: (g) => g.add(params, 'intakeDeg', 2, 45, 1).name('dart intake, degrees')
+    .onChange((v) => { if (table) table.intakeDeg = v; }),
+  spread: (g) => g.add(params, 'spreadDeg', 2, 60, 1).name('spread, degrees')
+    .onChange((v) => { if (table) table.spreadDeg = v; }),
+  mirror: (g) => g.add(params, 'mirrorMode', {
+    'cut 2, one reversed': 'copy',
+    'open out on the fold': 'fold',
+    'flip this piece over': 'flip',
+  }).name('what mirror does').onChange((v) => { if (table) table.mirrorMode = v; }),
+  join: (g) => g.add(params, 'joinToleranceCm', 0.05, 3, 0.05).name('join: refuse past, cm')
+    .onChange((v) => { if (table) table.joinToleranceCm = v; }),
+};
+
+// Nothing on the bar lists this window, which is only safe because it is
+// pinned for exactly as long as it exists: an unlisted window that can be
+// closed is one a person cannot get back
+// (todos/arrange-dialog-spec.md section 2, the same reading).
+const toolDialog = dialogGUI({
+  id: 'table-tool', entry: false, width: 430,
+  // Where it goes the first time, since nobody opened it: under the toolbar,
+  // left of the panel and clear of the HUD, rather than wherever the cascade
+  // would have dropped the fourteenth dialog.
+  x: Math.max(12, Math.min(520, innerWidth - 430 - 24 - 450)), y: 92,
+  title: 'select', hint: 'what the tool in hand is set to',
+});
+
+/** Rebuild the window for the tool in hand. Called only when it changes. */
+let toolShown = null;
+function fillToolDialog() {
+  if (params.tool === toolShown) return;        // called once per HUD paint
+  toolShown = params.tool;
+  const name = TOOL_LABEL[params.tool] || params.tool;
+  toolDialog.setTitle(name);
+  // `fillDialogGUI` destroys the lil-gui it replaces and NOTHING ELSE, so the
+  // note below has to be taken out by hand: without this the window read
+  // `select has no parameter` / `move has no parameter` / ... one line per
+  // tool ever picked, which is what driving it four tools deep showed
+  // (todos/cutting-table-dialog-todo.md item 3).
+  for (const n of toolDialog.body.querySelectorAll('.dlg-note')) n.remove();
+  const g = fillDialogGUI(toolDialog, 430);
+  const make = TOOL_SETTING[params.tool];
+  if (make) { make(g); return; }
+  // lil-gui has no controller for text -- every label lives inside its own
+  // widget -- so saying something is a div, the same way the arranging
+  // window's +/- labels are (todos/arrange-dialog-spec.md section 3).
+  const note = document.createElement('div');
+  note.className = 'dlg-note';
+  note.textContent = `${name} has no parameter`;
+  toolDialog.body.appendChild(note);
+}
+
+/**
+ * Show the cutting table's controls while there is a cutting table.
+ *
+ * `table && table.visible` is the predicate the HUD above already reads, and
+ * it is false both ways out: `clear the table` hides the table, and so does
+ * `startAssembly`, because lifting the pieces onto the body IS leaving the
+ * table. Pushed from `updateHUD` beside `syncSewButton` and
+ * `syncArrangeDialog`, so nothing that hides the table has to know this strip
+ * exists. todos/cutting-table-dialog-spec.md section 1.
+ */
+function syncTableUI() {
+  const on = !!(table && table.visible);
+  tableBar.setVisible(on);
+  if (on) {
+    tableBar.select(params.tool);
+    fillToolDialog();
+    toolDialog.setPinned(true);
+    if (!toolDialog.isOpen) toolDialog.open();
+  } else if (toolDialog.isOpen) {
+    // The pin comes off FIRST, or `close` refuses -- which is what pinning is.
+    toolDialog.setPinned(false);
+    toolDialog.close();
+  }
+  if (!on && allowanceDialog.isOpen) {
+    // A window listed only in a dropdown that is no longer on screen is a
+    // window with no way back, so it goes with the strip that lists it.
+    allowanceDialog.close();
+  }
 }
 
 const fView = gui.addFolder('view');
@@ -3872,6 +4046,24 @@ globalThis.__sel = (ids) => setSelection(ids);
 // Where the selected pieces are, as numbers: the measurement that lost its
 // button on 2026-11-29 and kept its caller (`logPlacement`).
 globalThis.__placements = logPlacement;
+
+/**
+ * What the cutting table itself is set to -- not what `params` says.
+ *
+ * The two are set in one statement by `setTool` and by each tool setting's
+ * `onChange`, and that is exactly why the table's copy is worth a readout: a
+ * control that moves `params` and not `table` looks right in the window and
+ * does the old thing on the cloth. There is no other way to see it from
+ * outside the module (todos/cutting-table-dialog-spec.md section 8).
+ */
+globalThis.__table = () => (table ? {
+  visible: table.visible,
+  tool: table.tool,
+  intakeDeg: table.intakeDeg,
+  spreadDeg: table.spreadDeg,
+  mirrorMode: table.mirrorMode,
+  joinToleranceCm: table.joinToleranceCm,
+} : null);
 // An instrument should ask the page what the form offers, not parse this
 // file for it: the bounds are derived now, not literals (rule 9).
 globalThis.__ranges = () => ({ measurements: MEASUREMENTS.map(([k]) => k),

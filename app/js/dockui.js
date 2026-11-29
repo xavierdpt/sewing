@@ -36,6 +36,7 @@ export class MenuBar {
     this.state = persist ? loadState() : {};
     this.dialogs = new Map();
     this.menus = new Map();
+    this.toolbars = new Map();
     // above lil-gui's autoplaced panel, which sits at 1001
     this.topZ = 1100;
 
@@ -46,8 +47,13 @@ export class MenuBar {
       // Not every pointerdown has an Element for a target -- the document
       // itself can be one -- and `closest` is an Element method, so the
       // unguarded version threw out of a capture-phase listener.
+      // `.has-menu`, not `.menubar-item.has-menu`: a toolbar's dropdown wears
+      // the same marker on a `.tool-item`, and the narrower selector closed
+      // the menu on the pointerdown of the very button whose click then
+      // reopened it -- a dropdown that could not be dismissed by pressing it
+      // again (todos/cutting-table-dialog-spec.md section 4).
       const t = ev.target instanceof Element ? ev.target : null;
-      if (!t || !t.closest('.menu-pop, .menubar-item.has-menu')) this.closeMenus();
+      if (!t || !t.closest('.menu-pop, .has-menu')) this.closeMenus();
     }, true);
     addEventListener('keydown', (ev) => { if (ev.key === 'Escape') this.closeMenus(); });
 
@@ -152,6 +158,27 @@ export class MenuBar {
     return m;
   }
 
+  /**
+   * Add a toolbar: a strip under the bar, holding the tools of whatever is on
+   * screen rather than a section's numbers.
+   *
+   * It is not a dialog and shares nothing with one. It does not move, does not
+   * collapse and remembers nothing, because a toolbar is where a thing is and
+   * a dialog is where you put it. What it does share is the popup: its
+   * dropdowns are `MenuBar.menu({ host })`, the same `.menu-pop` with the same
+   * close-on-click-anywhere, rather than a second one to keep in step
+   * (todos/cutting-table-dialog-spec.md sections 2 and 4).
+   *
+   * @param {object} opts
+   * @param {string} opts.id  stable key (reserved; a toolbar remembers nothing)
+   * @returns {Toolbar}
+   */
+  toolbar(opts) {
+    const t = new Toolbar(this, opts);
+    this.toolbars.set(opts.id, t);
+    return t;
+  }
+
   /** Close every open menu. A menu is transient: it never survives a click. */
   closeMenus(except = null) {
     for (const m of this.menus.values()) if (m !== except) m.close();
@@ -171,18 +198,24 @@ export class MenuBar {
  * afterwards.
  */
 class Menu {
-  constructor(bar, { id, label }) {
+  /**
+   * @param {HTMLElement} [opts.host]  where the entry's own button goes, and
+   *   with it which class it wears: the bar by default, or a toolbar's strip
+   *   (`MenuBar.toolbar`). The popup is the same either way, and so is the
+   *   dismissal, which is handled on the document by `MenuBar`.
+   */
+  constructor(bar, { id, label, host = null, className = 'menubar-item has-menu' }) {
     this.bar = bar;
     this.id = id;
     this.items = [];
     this.isOpen = false;
 
     this.btn = document.createElement('button');
-    this.btn.className = 'menubar-item has-menu';
+    this.btn.className = className;
     this.btn.type = 'button';
     this.btn.textContent = label;
     this.btn.addEventListener('click', () => this.toggle());
-    bar.el.appendChild(this.btn);
+    (host || bar.el).appendChild(this.btn);
 
     this.pop = document.createElement('div');
     this.pop.className = 'menu-pop';
@@ -259,6 +292,90 @@ class Menu {
   }
 
   toggle() { if (this.isOpen) this.close(); else this.open(); }
+}
+
+/**
+ * A strip under the menubar, holding the tools of whatever is on screen.
+ *
+ * It exists because the cutting table's thirteen controls are three different
+ * things wearing one shape: eight tools, the selected tool's own setting, and
+ * eight commands and numbers belonging to no tool. A tool is picked constantly
+ * and is not a number, so it is a button on a strip and not a row in a window
+ * (todos/cutting-table-dialog-spec.md section 2).
+ *
+ * It is shown only while there is something to use it on, and `--toolbar-h`
+ * is how the rest of the page knows: the HUD and the lil-gui panel both start
+ * at `calc(var(--bar-h) + var(--toolbar-h))`, so a toolbar SHIFTS them rather
+ * than covering their first row. One variable rather than three callers.
+ */
+class Toolbar {
+  constructor(bar, { id }) {
+    this.bar = bar;
+    this.id = id;
+    this.tools = new Map();
+    this.visible = false;
+
+    this.el = document.createElement('div');
+    this.el.className = 'toolbar';
+    this.el.style.display = 'none';
+    bar.mount.appendChild(this.el);
+  }
+
+  /**
+   * A tool: a button that is pressed to choose it and stays lit while it is
+   * chosen.
+   *
+   * @param {object} opts
+   * @param {string} opts.id      the value `select` sets
+   * @param {string} opts.label   the tool's NAME. What the gesture is goes in
+   *   the hint: a button has no room for a sentence, and a name with its
+   *   explanation inside it is the habit this project is undoing
+   *   (todos/arrange-dialog-spec.md section 6).
+   * @param {string} [opts.hint]  the gesture, as a tooltip
+   * @param {function} opts.run   called with the id when it is pressed
+   */
+  tool({ id, label, hint = '', run }) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'tool-item';
+    btn.textContent = label;
+    if (hint) btn.title = hint;
+    btn.addEventListener('click', () => run(id));
+    this.el.appendChild(btn);
+    this.tools.set(id, btn);
+    return btn;
+  }
+
+  /** Light the chosen tool, and only it. */
+  select(id) {
+    for (const [k, btn] of this.tools) btn.classList.toggle('on', k === id);
+  }
+
+  /**
+   * A dropdown on the strip: the same popup the bar's menus use, so a
+   * dropdown of commands and dialogs is not a second thing to maintain.
+   */
+  menu({ id, label }) {
+    return this.bar.menu({ id, label, host: this.el, className: 'tool-item has-menu' });
+  }
+
+  /**
+   * Show or hide the strip, and tell the page its height.
+   *
+   * Derived, never remembered: a toolbar belongs to what is on screen, and the
+   * caller pushes that from its own paint the way `Dialog.setPinned` is pushed
+   * (todos/cutting-table-dialog-spec.md section 1).
+   */
+  setVisible(v) {
+    const on = !!v;
+    if (on === this.visible) return;          // called once per HUD paint
+    this.visible = on;
+    this.el.style.display = on ? 'flex' : 'none';
+    // Read back rather than assumed: the strip's height is its buttons' and
+    // its padding's, and a label that wraps would make a constant here a lie.
+    const h = on ? this.el.offsetHeight : 0;
+    document.documentElement.style.setProperty('--toolbar-h', `${h}px`);
+  }
 }
 
 class Dialog {

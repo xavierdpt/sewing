@@ -9,6 +9,11 @@
     --bg: #14161a; --panel: #1d2026; --ink: #e8e6e1; --dim: #9aa0aa;
     --line: #2d313a; --accent: #d98b4a;
     --bar-h: 36px;
+    /* The toolbar's height, 0 when there is no toolbar. It is SET BY
+       dockui.js from the strip's own `offsetHeight`, and read here by the two
+       things that start under the bar, so a toolbar shifts them rather than
+       covering their first row (todos/cutting-table-dialog-spec.md §2). */
+    --toolbar-h: 0px;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
@@ -19,7 +24,7 @@
     border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px;
     backdrop-filter: blur(6px); max-width: 52ch;
   }
-  #hud { left: 12px; top: var(--bar-h); margin-top: 12px; }
+  #hud { left: 12px; top: calc(var(--bar-h) + var(--toolbar-h)); margin-top: 12px; }
   #help { left: 12px; bottom: 12px; color: var(--dim); font-size: 12px; }
   h1 { font-size: 13px; margin: 0 0 8px; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
   table { border-collapse: collapse; }
@@ -171,8 +176,43 @@
     width: auto; height: auto; line-height: inherit; padding: 0; overflow: visible;
   }
 
-  /* the autoplaced panel starts below the bar */
-  .lil-gui.autoPlace { top: var(--bar-h); max-height: calc(100vh - var(--bar-h)); }
+  /* the autoplaced panel starts below the bar, and below the toolbar when
+     there is one */
+  .lil-gui.autoPlace {
+    top: calc(var(--bar-h) + var(--toolbar-h));
+    max-height: calc(100vh - var(--bar-h) - var(--toolbar-h));
+  }
+
+  /* What a dialog says when there is nothing in it to set: the tool in hand
+     has no parameter. A div and not a controller, because lil-gui's labels
+     live inside their own widget and it has none for text
+     (todos/cutting-table-dialog-spec.md §3). */
+  .dlg-note { padding: 10px 14px; color: var(--dim); font-size: 16px; }
+
+  /* ------------------------------------------------------------- toolbar */
+  /* A strip under the bar holding the tools of whatever is on screen. Not a
+     dialog: it does not move, does not collapse and remembers nothing, so
+     there is no title bar, no fold and no close (dockui.js, `Toolbar`). */
+  .toolbar {
+    position: fixed; left: 0; top: var(--bar-h); right: 0; z-index: 4999;
+    display: flex; align-items: stretch; flex-wrap: wrap; gap: 3px; padding: 4px 6px;
+    background: color-mix(in srgb, var(--panel) 90%, transparent);
+    border-bottom: 1px solid var(--line); backdrop-filter: blur(6px);
+  }
+  /* A tool is a NAME on a button and the gesture on its tooltip, so the
+     buttons stay a row rather than a column of sentences
+     (todos/cutting-table-dialog-spec.md §2). */
+  .tool-item {
+    background: #22262e; border: 1px solid var(--line); border-radius: 4px;
+    color: var(--ink); font: inherit; font-size: 15px; padding: 3px 11px;
+    white-space: nowrap; cursor: pointer;
+  }
+  .tool-item:hover { background: #2d323c; }
+  /* lit while it is the chosen tool, the way a bar entry is lit while its
+     dialog is on screen */
+  .tool-item.on { background: #332a22; border-color: var(--accent); color: var(--accent); }
+  .tool-item.has-menu { margin-left: auto; }   /* the commands sit at the far end */
+  .tool-item.has-menu.open { background: #2d323c; }
 
   @media (max-width: 760px) { #help { display: none; } #hud { font-size: 12px; max-width: 30ch; } }
 </style>

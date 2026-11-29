@@ -183,7 +183,13 @@ not moved by this pair; where it ends up is that pair's question.
   ([sew-dialog-spec.md](sew-dialog-spec.md) §5).
 - **`tool: 'select'` (`params`, `main.js` line 242) is a third selection
   surface**, after the buttons and the gestures, and it is not in either
-  folder: it is `view`'s pointer-tool radio. Not moved, not asked for.
+  folder. **It is not `view`'s pointer-tool radio, as this bullet said until
+  2026-11-29** — it was `the cutting table -- edit the pieces`'s tool
+  dropdown, declared under that section's own comment, and it is the cutting
+  table's toolbar now
+  ([cutting-table-dialog-spec.md](cutting-table-dialog-spec.md) §6). A wrong
+  location in a spec is read as a location. Not moved by this pair, not asked
+  for.
 - **Parenthetical labels are a page-wide habit, not a local one.** `fit
   (static, no physics)` on the bar, `draw the body inset by, cm (cloth
   half-thickness)` in the panel and the tool radio's `select -- drag to orbit`

@@ -160,7 +160,7 @@ python3 tools/viewshot.py bar.png --clear-ui-state \
 
 ## Migrating the rest
 
-**Six sections are still in the single panel** — the shape this document
+**Five sections are still in the single panel** — the shape this document
 opens by calling the problem. (Unchanged by the command menus: they took
 fourteen *buttons* off seven sections on 2026-11-28 and two more on 2026-11-29
 — `draft, sew and hang it [K]` and `put the pieces on the table [T]` — and no
@@ -169,9 +169,11 @@ rows of a *subfolder*. It was **seven** sections until later that day, when
 `sewing by hand -- select, move, sew` lost its last two subfolders to the
 arranging window and stopped existing: an empty folder is not a section.)
 The reading below is the seven of 2026-11-28, kept because the sentences after
-it are about that hour; the six are `pattern · try a pattern on · flare and
-gathers · the drape · the cutting table · view`, **43 rows**, measured on the
-served container 2026-11-29 against **70** in the same hour before the change.
+it are about that hour; the five are `pattern · try a pattern on · flare and
+gathers · the drape · view`, **30 rows**, measured on the served container
+2026-11-29 — against **43** earlier the same day, before `the cutting table --
+edit the pieces` became a toolbar and two windows, and **70** before the sew
+dialog that morning.
 Measured the same way, reading
 `.lil-gui.autoPlace > .children > .lil-gui > .title` (the `.root` selector
 also catches the folders *inside* the dialogs, which is how the first reading
@@ -343,8 +345,10 @@ cutting table`, and the actions menu reads six entries: the two whole-garment
 routes, the table, then the numbered three. The panel fell from **78 rows to
 76**, both counts read off the served container, and neither folder lost its
 other rows — `flare and gathers` keeps its seven sliders and `the cutting
-table` its tools, which is §5 of that spec still standing: a section named for
-an action it no longer performs.
+table` kept its tools, which was §5 of that spec still standing: a section
+named for an action it no longer performs. **That half is answered later the
+same day**: the section is gone and its tools are a toolbar
+([cutting-table-dialog-spec.md](../todos/cutting-table-dialog-spec.md)).
 [action-menus-todo.md](../todos/action-menus-todo.md) item 7.
 
 **And on 2026-11-29 one of the commands became a dialog again.** The user:
@@ -428,6 +432,57 @@ gone, which answers §5 of
 [sew-dialog-spec.md](../todos/sew-dialog-spec.md) and the `sewing by hand` half
 of §5 of [action-menus-spec.md](../todos/action-menus-spec.md).
 [arrange-dialog-spec.md](../todos/arrange-dialog-spec.md).
+
+## The first toolbar: the cutting table, 2026-11-29
+
+The dialogs are not the only shape on the bar. **`the cutting table -- edit
+the pieces` became a toolbar and two windows** the same day, at the user's
+request — *"'the cutting table' menus must appear only after 'put the pieces
+on the table', in a floating collapsible dialog, like 'fit' or 'files'. But
+the tools must appear in a toolbar, and the other settings must only appear
+when they are relevant to the selected tools"* — and *"Toolbars live under the
+menu bar"*.
+
+What decided which of the section's thirteen rows went where is not what the
+code was (all thirteen were lil-gui controllers) but what each was *for*,
+which is the criterion the actions menu was drawn on:
+
+* **Eight tools → a strip under the bar.** `Toolbar` in `dockui.js`: buttons,
+  the chosen one lit, no title bar, no fold, no close, nothing remembered —
+  *a toolbar is where a thing is and a dialog is where you put it.* Its height
+  is published as `--toolbar-h`, and the HUD and the panel start at
+  `calc(var(--bar-h) + var(--toolbar-h))`, so the strip **shifts** them rather
+  than covering their first row. The button carries the tool's **name** and
+  the gesture is its tooltip — `select`, not `select -- drag to orbit` — which
+  is the parenthetical habit [arrange-dialog-spec.md](../todos/arrange-dialog-spec.md)
+  §6 named and left.
+* **Four tool settings → one window that follows the tool.** `dart intake`,
+  `spread`, `what mirror does`, `join: refuse past`, each on screen only while
+  its own tool is chosen, through `fillDialogGUI` — the gesture the
+  measurement form already used for a unit change. The other four tools read
+  **`<tool> has no parameter`**, at the user's instruction: a window that
+  answers rather than one that vanishes. Nothing on the bar lists it, so it is
+  **pinned** — collapsible, not closable — the second `entry: false` dialog
+  and the second `setPinned`.
+* **Eight controls belonging to no tool → a dropdown on the strip.** `the
+  table ▾`, which is `MenuBar.menu({ host })` — the same `.menu-pop`, so a
+  toolbar dropdown is not a second popup to keep in step. Five are commands;
+  the three that are numbers (the two allowances and the grain) cannot be
+  menu entries, so a sixth entry opens `allowance and grain`, which **is**
+  listed and therefore closes normally. The contrast is the rule: *listed, so
+  closable; unlisted, so pinned.*
+
+All three appear and disappear together, on `table && table.visible` — the
+predicate `updateHUD` was already reading — pushed from the HUD paint as
+`syncTableUI()` beside `syncSewButton` and `syncArrangeDialog`. It is false
+**both** ways out, and the second is the one a reading of the buttons would
+miss: `clear the table` hides the table, and so does `J`, because
+`startAssembly` calls `table.hide()` before it lifts the pieces. Lifting the
+pieces onto the body *is* leaving the cutting table, and the arranging window
+takes the toolbar's place on screen.
+
+The panel fell from **43 rows to 30** and lost its fifth section, read off the
+served container. [cutting-table-dialog-spec.md](../todos/cutting-table-dialog-spec.md).
 
 That work also closed the first of the two labels this section used to list:
 

@@ -362,10 +362,22 @@ outrank the pattern-editor six below.
       on, flare and gathers, the drape, the cutting table, view — so *try a
       pattern on* is the orphaned folder still standing.
 
-      *Do:* move them, newest-pressed first — *the cutting table* is the one
+      **And then five, later the same day.** *the cutting table -- edit the
+      pieces* went at the user's request, and not into a dialog: its eight
+      tools became **the first toolbar**, under the menubar, its four tool
+      settings a window that follows the tool, and its eight tool-less
+      controls a dropdown on the strip — all three on screen only while there
+      are pieces on the table
+      ([cutting-table-dialog-spec.md](cutting-table-dialog-spec.md)). The
+      panel reads **30 rows over five sections**: pattern, try a pattern on,
+      flare and gathers, the drape, view. So the recommendation below is spent
+      — what is left is three garment-making folders and *view*, and *try a
+      pattern on* is still the orphan.
+
+      *Do:* move them, newest-pressed first — *the cutting table* was the one
       left that wants to be open beside the garment at once, which is the case
       the dialogs were built for, and *sewing by hand* was the other until it
-      became the arranging window on 2026-11-29. One per commit, and
+      became the arranging window on 2026-11-29. **Both are done.** One per commit, and
       **group as you go**: `MenuBar.menu` exists now (17-interface.md), so
       *pattern*, *try a pattern on*, *flare and gathers* and *the cutting
       table* want one entry between them rather than four, the same way the

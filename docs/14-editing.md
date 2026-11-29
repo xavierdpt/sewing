@@ -103,7 +103,12 @@ would buy is precision, and that is available without it — **look down at the
 table** snaps the camera to an orthographic view straight down, which *is* a 2D
 view, with true distances and no foreshortening.
 
-The tools. Every one of them is a drag, and the drag is the argument:
+The tools. Every one of them is a drag, and the drag is the argument. They
+are **buttons on a toolbar under the menubar** since 2026-11-29, on screen
+only while there are pieces on the table, with the gesture below as each
+button's tooltip and the tool's one setting — where it has one — in a window
+that follows the selection
+([cutting-table-dialog-spec.md](../todos/cutting-table-dialog-spec.md)):
 
 | | gesture | what it does |
 |---|---|---|
@@ -111,14 +116,17 @@ The tools. Every one of them is a drag, and the drag is the argument:
 | **spread** | the same, from the pivot | the spread angle comes from its field |
 | **turn** | drag round the point you press | turns the piece about that point by the angle the drag sweeps |
 | **move** | drag the piece | slides it; the cloth is not touched |
-| **mirror** | drag the line to reflect about | *cut 2, one reversed* / *open out on the fold* / *flip this piece over*, from the field beside it |
+| **mirror** | drag the line to reflect about | *cut 2, one reversed* / *open out on the fold* / *flip this piece over*, from the field in the tool's own window |
 | **cut in two** | drag the line to cut along | two pieces and a new seam where the cut was |
 | **join** | press one piece, release on another | one piece, with the seam between them gone |
 | **undo** | **U** | the pattern is snapshotted before every operation, fifty deep — commands included |
 
-And the two that are not a gesture, as buttons: **true the darts** and
-**replay these edits onto this body**; plus the allowance and grain fields,
-which are edits like any other. All of them go through `table.command`, which
+And the two that are not a gesture, on the toolbar's `the table ▾` dropdown
+with **undo**, **look down at the table** and **clear the table**: **true the
+darts** and **replay these edits onto this body**; plus the allowance and
+grain fields, which are edits like any other and which the same dropdown
+opens as `allowance and grain`, since a dropdown holds buttons and those three
+are numbers. All of them go through `table.command`, which
 is the same machinery a drag goes through — snapshot, operation, `check()`,
 report — so **U** undoes them too.
 
@@ -132,12 +140,13 @@ stay. Both questions are still asked, in the instrument that was always the
 better place for them: `node tools/edits.mjs` lists every edit and what it
 cost, and `node tools/edits.mjs --darts` measures every dart folded shut.
 
-The tool menu also lists the five gestures that are **planned and not built**
-— turn, move, mirror, join, cut — and the folder lists the four planned
-commands beside them, each marked *(not built)*. Picking one, or pressing on
+The toolbar also carries any gesture that is **planned and not built**, each
+marked *(not built)* — there were five, turn, move, mirror, join and cut, and
+`PLANNED` is empty today because all of them were built; the five lines that
+generate their buttons are kept for the next one. Picking one, or pressing on
 the table with one picked, opens a dialog saying what the tool will do and
 what it is waiting on; the HUD shows it in the warning colour meanwhile. They
-are in the menu on purpose: a tool nobody can find is a tool nobody can ask
+are on the toolbar on purpose: a tool nobody can find is a tool nobody can ask
 for, and listing capabilities in a document while the thing a person presses
 does not have them is this project's own recorded mistake (rule 9). The
 wording lives in `PLANNED` in `patternedit.js`, so the headless path refuses
