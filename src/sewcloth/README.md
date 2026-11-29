@@ -1,10 +1,20 @@
 # sewcloth — the cloth solver without Blender around it
 
-**A standalone library, kept in its own repository on purpose.** It depends
-on nothing from this project: no Blender headers, no viewer, no side-car. The
-whole of it is a C99 source file, a header of leaf kernels, a public header
-and a build script. Anything that can call C or load wasm can use it, and it
-can be lifted out of `src/` and moved anywhere without carrying a tail.
+**A standalone library, and still one, though it is no longer kept in a
+repository of its own.** It depends on nothing from this project: no Blender
+headers, no viewer, no side-car. The whole of it is a C99 source file, a header
+of leaf kernels, a public header and a build script. Anything that can call C
+or load wasm can use it, and it can be lifted out of `src/` and moved anywhere
+without carrying a tail.
+
+**It lives in the `sewing` repository, as of 2026-11-29.** It had its own git
+repository until then, which meant the code the page actually runs was the one
+part of this project with no backup and no remote: `src/` is where rule 8 puts
+unpacked upstream source and is ignored wholesale, so nothing here was ever
+pushed anywhere. The `.gitignore` now excludes `src/*` with an exception for
+this directory, and the five commits of the old repository came across with
+their history. Independence is a property of the code, not of where it is
+stored.
 
 A second fork, with a different contract from the first.
 

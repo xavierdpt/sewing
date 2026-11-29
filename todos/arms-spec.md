@@ -661,8 +661,8 @@ problems.
 
 ## 7d. What the volume constraint turned out to cost, measured
 
-Built 2026-11-29 in `src/sewcloth` — its own repository, since `src/` is
-ignored here — at commit `7c119a6`, and **called by nothing**: not exported to
+Built 2026-11-29 in `src/sewcloth` at commit `7c119a6` — which was then its
+own repository and is now part of this one — and **called by nothing**: not exported to
 wasm, so the page is bit-identical to before. §7a step 2.
 
 **The solver had no face topology at all.** Springs, hinges and stitches all

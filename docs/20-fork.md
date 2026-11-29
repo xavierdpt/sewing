@@ -48,7 +48,7 @@ and a data structure that lets them run on every core without a reduction —
 §7.
 
 **Steps 16–17a built the second fork** (§8): `src/sewcloth`, a cloth solver
-with no Blender in it, **kept as its own repository because it is meant to be
+with no Blender in it, **a standalone library because it is meant to be
 reusable** — it depends on nothing from this project and can be lifted out of
 `src/` without carrying a tail. The public API, the leaf kernels, springs,
 both builds and the wasm tests exist and pass. The implicit solve and
