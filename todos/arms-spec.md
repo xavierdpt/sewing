@@ -462,7 +462,8 @@ performed (rule 3's shape).
 
 1. `tools/arms.mjs` — the baseline (todo item 2), before anything is built.
 2. `sc_set_volume` / `sc_volume()`, with the drop test and the gate re-run
-   before any caller exists.
+   before any caller exists. **DONE 2026-11-29**, `todos/arms-todo.md` item 5,
+   and §7d is what it found.
 3. The envelope on the **torso alone**, closed at neck and crotch — the SDF
    already caps those ends so its sign flood cannot leak, so the closure is
    half solved. Accepted when the body still re-measures to what was typed and
@@ -618,6 +619,66 @@ vertical column with legs out of it sideways (`docs/10-body.md` §5); and
 there a horizontal plane slices the thigh along its length and the hull it returns
 is not a girth anything has to pass over. A swept leg surface inherits both
 problems.
+
+## 7d. What the volume constraint turned out to cost, measured
+
+Built 2026-11-29 in `src/sewcloth` — its own repository, since `src/` is
+ignored here — at commit `7c119a6`, and **called by nothing**: not exported to
+wasm, so the page is bit-identical to before. §7a step 2.
+
+**The solver had no face topology at all.** Springs, hinges and stitches all
+work from edges, so a volume needed `sc_set_faces` before it could need
+anything else. That was the first thing the step found, and it would have been
+found late and expensively by a caller.
+
+### It works, and it does not fight the strain limiter
+
+A cube squashed from 1000 cm³ to 600, four vertices pinned, 2 s of simulation:
+
+| strain limit | volume reached | volume residual | strain residual |
+|---|---|---|---|
+| none | 1000.01 cm³ | 0.000 | — |
+| 30 % | 991.09 | −0.009 | 0.00000 |
+| 10 % | 712.29 | −0.288 | 0.00000 |
+| **6.1 % (woven)** | **665.02** | **−0.335** | 0.00000 |
+| 2 % | 618.61 | −0.381 | 0.00000 |
+
+**The good news is the last column.** The strain residual is 0.00000 in every
+row: the two constraints coexist, the fabric's ceiling holds exactly as it did,
+and the volume simply yields. No oscillation, no instability, no retuning of
+anything that was tuned — all eight of the solver's native tests are
+**byte-identical** to their output before the change, and a cloth that sets
+faces but no target is bit-identical to one with no faces at all.
+
+### The finding that changes option (e)
+
+**At the woven strain limit the envelope recovers 16 % of the volume it lost**
+— 65 cm³ of 400. A body envelope therefore **cannot use the fabric's strain
+limit**, and that is not a tuning problem but a material one: §5.4's measurement is
+that skin runs to **+44 %** at the elbow, where `maxStrain` for cotton poplin
+is 0.061. So an envelope wants a skin-like ceiling (tens of per cent) or none
+at all, and the 6.1 % that is right for a garment is the wrong number by a
+factor of seven.
+
+That is exactly the kind of thing §7a's staging existed to find before a body
+was built on it, and it cost one afternoon and no change to any caller.
+
+### One fault, caught by the test rather than by a caller
+
+`sc_volume_residual` first measured **inside** the projection, before the strain
+limiter ran, and reported −0.057 where the end-of-step shortfall was −0.335 —
+a number nobody could have acted on, which is the fault `sc_strain_residual`'s
+own comment warns about. It is now taken once the substeps are done. Worth
+recording because it is the readout, not the constraint, that was wrong, and a
+readout is what every later decision would have been made from.
+
+### What is deliberately not done
+
+`sc_set_faces`, `sc_set_volume`, `sc_volume` and `sc_volume_residual` are
+**absent from `build.sh`'s `EXPORTED_FUNCTIONS` lists**, with a comment saying
+so. Exporting them and giving a caller the faces of a closed body mesh is the
+wiring, and the wiring is its own step — rule 9's cost is a queue item that
+specified a capability and left out the step that makes something call it.
 
 ## 8. Done
 

@@ -22,6 +22,45 @@ bent, and the shoulders able to shrug. The spec's §1 is what exists, §2 the fi
 targets, §4 the missing parameters and §7 the seven questions only the user can
 settle.
 
+- [x] **5. A volume constraint in the solver, with no caller. DONE
+      2026-11-29.** Spec §7a step 2, and §7d is what it found. Built in
+      `src/sewcloth` — **its own git repository**, since `src/` is ignored
+      here — at commit `7c119a6`. `sc_set_faces`, `sc_set_volume`, `sc_volume`,
+      `sc_volume_residual`, a `volume` capability flag, and
+      `test/test_volume.c` in that repo's suite.
+
+      **The solver had no face topology at all** — springs, hinges and stitches
+      all work from edges — so faces had to come first. Found in the first ten
+      minutes; a caller would have found it late.
+
+      **It works and it does not fight the limiter.** A cube squashed 1000 → 600
+      cm³ recovers to 1000.009 with no limit, 991 at 30 %, **665 at the woven
+      6.1 %** — and the strain residual is **0.00000 in every case**. The two
+      coexist; the volume yields. All eight existing native tests are
+      **byte-identical** to their pre-change output, and faces-without-a-target
+      leaves positions bit-identical to no faces at all.
+
+      **The finding that changes option (e):** at the woven limit the envelope
+      recovers **16 % of the volume it lost**, so a body envelope cannot use the
+      fabric's strain ceiling. Skin runs to +44 % at the elbow (spec §5.4)
+      against `maxStrain` 0.061 for cotton poplin — wrong by a factor of seven.
+      That is what §7a's staging existed to discover before a body was built on
+      it.
+
+      **One fault, caught by the test and not by a caller.**
+      `sc_volume_residual` first measured inside the projection, before the
+      strain limiter ran: −0.057 where the end-of-step shortfall was −0.335.
+      Now taken once the substeps are done. The readout was wrong, not the
+      constraint, and every later decision would have been made from the
+      readout.
+
+      **Not wired, on purpose.** The four functions are absent from
+      `build.sh`'s `EXPORTED_FUNCTIONS` lists, with a comment saying so, and the
+      wasm was not rebuilt — **the served page is bit-identical to before**.
+      Exporting them and handing a caller a closed body mesh is item 6, named
+      separately because rule 9's cost is a queue item that specified a
+      capability and omitted the step that makes something call it.
+
 - [x] **2. An instrument for the shoulder and the arm root. DONE 2026-11-29**,
       scoped to the one thing the spec had left unmeasured. `tools/arms.mjs`:
       the joint centre per pose, its distance to the shoulder-ring point at its
@@ -166,6 +205,16 @@ settle.
       the web is not a source for a node) — the references live in the spec.
 
 ---
+
+## Next
+
+- **6. Export the volume constraint to wasm and give it a closed body mesh.**
+  The wiring item 5 deliberately left out: the four functions into both
+  `EXPORTED_FUNCTIONS` lists, a rebuild of `build/sewcloth.mjs`, and a caller
+  that hands the solver the faces of a body closed at neck and crotch. It
+  changes what the page loads, so it needs the gate and rule 12's rebuild of
+  the container. **Blocked on §7 question 1** — there is no reason to wire a
+  body envelope in before the representation is chosen.
 
 ## Next, and why it is next
 
