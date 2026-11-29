@@ -197,6 +197,52 @@ void sc_set_strain_limit(ScCloth *c, float max_strain, int passes, float tol);
  *  nobody can act on. */
 float sc_strain_residual(const ScCloth *c);
 
+/** Faces: a closed triangle mesh over the same vertices, `nfaces` index
+ *  triples. NOTHING in the solver needs them except the volume constraint
+ *  below -- springs, hinges and stitches all work from edges -- so they are
+ *  set separately rather than being part of `sc_create`.
+ *
+ *  The winding decides the sign of the volume: counter-clockwise seen from
+ *  outside gives a positive one. Returns the number of faces accepted. */
+int sc_set_faces(ScCloth *c, int nfaces, const int *tris);
+int sc_face_count(const ScCloth *c);
+
+/** The volume the closed mesh encloses, cm^3, by the divergence theorem over
+ *  the faces. 0 when no faces are set -- this cannot distinguish that from a
+ *  genuinely flat mesh, and does not try to. */
+float sc_volume(const ScCloth *c);
+
+/** Hold the enclosed volume at `target_cm3`: ONE global constraint over every
+ *  vertex of the faces, projected once per substep.
+ *
+ *  WHAT IT IS FOR. A garment is an open sheet and has no volume. This exists
+ *  for a BODY: an envelope of extensible material over a skeleton, whose
+ *  interior has to redistribute rather than disappear when a joint bends.
+ *  `todos/arms-spec.md` section 7a in the sewing repository is the proposal
+ *  it was built for, and it is built BEFORE any caller on purpose -- a
+ *  constraint that fights the strain limiter is worth discovering against the
+ *  drop test rather than after a body has been built on it.
+ *
+ *  `target_cm3` of 0 or less captures whatever volume the mesh has at the
+ *  moment of the call, which is what a rest shape wants. `stiffness` is 0..1
+ *  and 0 disables the constraint, which is the default: a cloth that sets no
+ *  faces and no target behaves exactly as it did before this existed.
+ *
+ *  ORDER. It projects BEFORE the strain limit, not after, so the limit keeps
+ *  the last word it already had: nothing leaves a substep stretched past the
+ *  fabric's ceiling. The cost is that the volume is then NOT met exactly
+ *  wherever the limit binds, and `sc_volume_residual` is how much. That
+ *  competition is a property of the pair, not a bug in either. */
+void sc_set_volume(ScCloth *c, float target_cm3, float stiffness);
+
+/** Signed fraction of the target the last step could not recover:
+ *  (volume - target) / target, measured at the END of the step rather than
+ *  inside the projection -- the strain limit and contact both run afterwards
+ *  and both can undo part of it. Reported rather than asserted, for the same
+ *  reason as `sc_strain_residual`: negative means the volume is short, which
+ *  is what it will be whenever the fabric's ceiling binds. */
+float sc_volume_residual(const ScCloth *c);
+
 /** Stitches: the seams, drawn closed at a constant rate.
  *
  * THIS IS THE ALGORITHM THE PROJECT KEEPS, and the reason it is here rather
@@ -276,6 +322,7 @@ typedef struct ScCapabilities {
   int bending;    /* dihedral hinges: 1 since 2026-10-17 */
   int stitches;   /* seams drawn closed at a constant rate: 1 since 2026-10-17 */
   int strain_limit; /* the fabric's measured ceiling on stretch: 1 since 2026-10-17 */
+  int volume;     /* a closed mesh held at a target volume: 1 since 2026-11-29 */
 } ScCapabilities;
 void sc_capabilities(ScCapabilities *out);
 

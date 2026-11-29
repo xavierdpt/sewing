@@ -23,6 +23,13 @@ gcc -O2 -Wall -Wextra -o build/test_stitch test/test_stitch.c src/sewcloth.c -lm
 ./build/test_stitch
 gcc -O2 -Wall -Wextra -o build/test_strain test/test_strain.c src/sewcloth.c -lm
 ./build/test_strain
+gcc -O2 -Wall -Wextra -o build/test_volume test/test_volume.c src/sewcloth.c -lm
+./build/test_volume
+
+# NOT in the EXPORTED_FUNCTIONS lists below, on purpose: sc_set_faces,
+# sc_set_volume, sc_volume and sc_volume_residual exist in the library and
+# reach no page. Exporting them is the wiring, and the wiring is its own step
+# -- a capability is not a feature (the sewing repository's CLAUDE.md rule 9).
 
 # TWO FLAVOURS, because Ubuntu's emscripten is 3.1.6 (2022) and its ES6
 # output references __dirname, which does not exist in Node's ES module

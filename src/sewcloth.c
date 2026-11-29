@@ -80,6 +80,12 @@ struct ScCloth {
   float max_strain, strain_tol, strain_residual;
   int strain_passes;
 
+  /* Faces, and the one global constraint that needs them: the volume a closed
+   * mesh encloses. Nothing else in this file reads `faces`. */
+  int nfaces;
+  int *faces;
+  float volume_target, volume_stiffness, volume_residual;
+
   /* Stitches: the seams, fed closed at a constant rate. Everything per-stitch
    * is kept so the caller can ask WHICH seam is open and by how much, which is
    * the measurement the whole phase exists to produce. */
@@ -181,6 +187,7 @@ void sc_destroy(ScCloth *c)
   free(c->rest);
   free(c->blocks);
   free(c->bx);
+  free(c->faces);
   free(c->hinges);
   free(c->hinge_alpha);
   free(c->hinge_lambda);
@@ -1063,6 +1070,169 @@ float sc_strain_residual(const ScCloth *c)
   return c ? c->strain_residual : 0.0f;
 }
 
+/* ------------------------------------------------------------------ */
+/* Volume.
+ *
+ * A garment has none: it is an open sheet, and the divergence theorem needs a
+ * closed one. This is for a BODY -- an envelope over a skeleton whose inside
+ * has to go somewhere when a joint bends -- and it is deliberately ONE scalar
+ * constraint over the whole mesh rather than a per-cell one, because what the
+ * body has to conserve is its content, not the shape of any one cell.
+ *
+ * V = (1/6) sum over faces of a . (b x c), which is the signed volume of the
+ * tetrahedron each face makes with the origin. The sum telescopes to the
+ * enclosed volume for ANY closed mesh and does not care where the origin is.
+ * The gradient with respect to a is (b x c) / 6, by symmetry of the triple
+ * product -- which is why this constraint costs one pass over the faces and
+ * no linear algebra at all. */
+
+static float volume_of(const ScCloth *c)
+{
+  double six_v = 0.0;
+  for (int f = 0; f < c->nfaces; f++) {
+    const int ia = c->faces[f * 3], ib = c->faces[f * 3 + 1], ic = c->faces[f * 3 + 2];
+    const double ax = c->x[ia], ay = c->y[ia], az = c->z[ia];
+    const double bx = c->x[ib], by = c->y[ib], bz = c->z[ib];
+    const double cx = c->x[ic], cy = c->y[ic], cz = c->z[ic];
+    /* a . (b x c) */
+    six_v += ax * (by * cz - bz * cy)
+           + ay * (bz * cx - bx * cz)
+           + az * (bx * cy - by * cx);
+  }
+  return (float)(six_v / 6.0);
+}
+
+/** One projection of the global volume constraint.
+ *
+ * C = V - target, and the correction is the standard scalar-constraint step:
+ * dlambda = -C / sum(w_i |grad_i|^2), dx_i = w_i grad_i dlambda. The gradient
+ * is accumulated into the force arrays, which are free at this point in the
+ * substep -- the integrator has already consumed them. */
+static void volume_substep(ScCloth *c)
+{
+  if (c->nfaces <= 0 || c->volume_stiffness <= 0.0f || c->volume_target <= 0.0f) {
+    return;
+  }
+  const float w_free = (c->mass > 0.0f) ? 1.0f / c->mass : 0.0f;
+  if (w_free <= 0.0f) {
+    return;
+  }
+  const size_t fbytes = sizeof(float) * (size_t)c->n;
+  memset(c->fx, 0, fbytes);
+  memset(c->fy, 0, fbytes);
+  memset(c->fz, 0, fbytes);
+  for (int f = 0; f < c->nfaces; f++) {
+    const int ia = c->faces[f * 3], ib = c->faces[f * 3 + 1], ic = c->faces[f * 3 + 2];
+    const float ax = c->x[ia], ay = c->y[ia], az = c->z[ia];
+    const float bx = c->x[ib], by = c->y[ib], bz = c->z[ib];
+    const float cx = c->x[ic], cy = c->y[ic], cz = c->z[ic];
+    /* grad_a = (b x c)/6, grad_b = (c x a)/6, grad_c = (a x b)/6 */
+    c->fx[ia] += (by * cz - bz * cy) / 6.0f;
+    c->fy[ia] += (bz * cx - bx * cz) / 6.0f;
+    c->fz[ia] += (bx * cy - by * cx) / 6.0f;
+    c->fx[ib] += (cy * az - cz * ay) / 6.0f;
+    c->fy[ib] += (cz * ax - cx * az) / 6.0f;
+    c->fz[ib] += (cx * ay - cy * ax) / 6.0f;
+    c->fx[ic] += (ay * bz - az * by) / 6.0f;
+    c->fy[ic] += (az * bx - ax * bz) / 6.0f;
+    c->fz[ic] += (ax * by - ay * bx) / 6.0f;
+  }
+  double denom = 0.0;
+  for (int i = 0; i < c->n; i++) {
+    if (c->pinned[i]) {
+      continue;
+    }
+    denom += (double)w_free * ((double)c->fx[i] * c->fx[i]
+                             + (double)c->fy[i] * c->fy[i]
+                             + (double)c->fz[i] * c->fz[i]);
+  }
+  /* Every gradient zero means the mesh is degenerate -- flat, or every vertex
+   * pinned. There is no direction to move in, so there is nothing to do, and
+   * dividing would produce one. */
+  if (denom < 1e-12) {
+    return;
+  }
+  const float V = volume_of(c);
+  const float dlambda = (float)(-((double)V - c->volume_target) / denom);
+  const float s = dlambda * c->volume_stiffness;
+  for (int i = 0; i < c->n; i++) {
+    if (c->pinned[i]) {
+      continue;
+    }
+    c->x[i] += w_free * c->fx[i] * s;
+    c->y[i] += w_free * c->fy[i] * s;
+    c->z[i] += w_free * c->fz[i] * s;
+  }
+  /* The residual is NOT recorded here. This is the middle of a substep: the
+   * strain limit and contact still run after it, and both can undo part of
+   * what this just did. The first version of this line reported 0.057 where
+   * the volume at the end of the step was short by 0.335 -- a number nobody
+   * could have acted on, which is the fault sc_strain_residual's comment
+   * warns about. sc_step records it once the substeps are done. */
+}
+
+/** The volume's shortfall at the end of a step, once everything that runs
+ *  after the projection has had its say. */
+static void volume_measure(ScCloth *c)
+{
+  if (c->nfaces <= 0 || c->volume_target <= 0.0f) {
+    return;
+  }
+  c->volume_residual = (volume_of(c) - c->volume_target) / c->volume_target;
+}
+
+int sc_set_faces(ScCloth *c, int nfaces, const int *tris)
+{
+  if (!c || nfaces < 0) {
+    return 0;
+  }
+  free(c->faces);
+  c->faces = NULL;
+  c->nfaces = 0;
+  if (nfaces == 0 || !tris) {
+    return 0;
+  }
+  for (int k = 0; k < nfaces * 3; k++) {
+    if (tris[k] < 0 || tris[k] >= c->n) {
+      return 0;              /* an index that is not a vertex: refuse the lot */
+    }
+  }
+  c->faces = (int *)malloc((size_t)nfaces * 3 * sizeof(int));
+  if (!c->faces) {
+    return 0;
+  }
+  memcpy(c->faces, tris, (size_t)nfaces * 3 * sizeof(int));
+  c->nfaces = nfaces;
+  return nfaces;
+}
+
+int sc_face_count(const ScCloth *c)
+{
+  return c ? c->nfaces : 0;
+}
+
+float sc_volume(const ScCloth *c)
+{
+  return (c && c->nfaces > 0) ? volume_of(c) : 0.0f;
+}
+
+void sc_set_volume(ScCloth *c, float target_cm3, float stiffness)
+{
+  if (!c) {
+    return;
+  }
+  c->volume_stiffness = (stiffness > 0.0f) ? ((stiffness > 1.0f) ? 1.0f : stiffness) : 0.0f;
+  /* Capturing the current volume is what a rest shape wants, and it is the
+   * only target a caller can supply without measuring the mesh itself first. */
+  c->volume_target = (target_cm3 > 0.0f) ? target_cm3 : sc_volume(c);
+  c->volume_residual = 0.0f;
+}
+
+float sc_volume_residual(const ScCloth *c)
+{
+  return c ? c->volume_residual : 0.0f;
+}
+
 /* Gram-force to the multiplier units XPBD works in: lambda = force * h^2,
  * and a gram-force is G g*cm/s^2. The same conversion app/js/cloth.js does,
  * and the reason the force limit is a force rather than a tuning number. */
@@ -1455,12 +1625,17 @@ void sc_step(ScCloth *c, float dt, int substeps)
        * the body has pushed the cloth out would push it back in. */
       bend_substep(c, h);
       stitch_substep(c, h);
+      /* Volume before the limit, so the limit keeps the last word it already
+       * had. See sc_set_volume: where the two disagree the fabric's ceiling
+       * wins and sc_volume_residual says by how much. */
+      volume_substep(c);
       /* The limit gets the last word before contact: a seam that closed by
        * stretching the cloth is pulled back here, which is what makes the
        * residual gap the measurement rather than the fabric's length. */
       strain_substep(c);
       resolve_colliders(c);
     }
+    volume_measure(c);
     return;
   }
 
@@ -1498,9 +1673,11 @@ void sc_step(ScCloth *c, float dt, int substeps)
     sc_integrate(c->z, c->vz, c->pinned, h, c->n);
     bend_substep(c, h);
     stitch_substep(c, h);
+    volume_substep(c);
     strain_substep(c);
     resolve_colliders(c);
   }
+  volume_measure(c);
 }
 
 /** Largest stable step for explicit integration at the current stiffness:
@@ -1553,4 +1730,5 @@ void sc_capabilities(ScCapabilities *out)
   out->bending = 1;  /* sc_set_hinges, 2026-10-17 */
   out->stitches = 1; /* sc_set_stitches, 2026-10-17 */
   out->strain_limit = 1; /* sc_set_strain_limit, 2026-10-17 */
+  out->volume = 1; /* sc_set_volume, 2026-11-29 */
 }
