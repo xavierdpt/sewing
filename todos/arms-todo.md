@@ -22,6 +22,45 @@ bent, and the shoulders able to shrug. The spec's §1 is what exists, §2 the fi
 targets, §4 the missing parameters and §7 the seven questions only the user can
 settle.
 
+- [x] **4. Record the swept-rings option, the shoulder treatments, the joint
+      inference, and the lower body as future scope. DONE 2026-11-29.** Spec
+      **§7b** and **§7c**, both as options and forward scope rather than
+      decisions. §7a was also **moved**: it had been inserted between questions
+      1 and 2 of §7, splitting that list, and now sits after it.
+
+      What §7b settles. The sweep is the torso's own construction generalised
+      from the vertical to a bone — `axesFor`, `superUnit`, `superPerimeter` and
+      `monotone` are reusable unchanged, `point()` is not, and a sweep needs a
+      **rotation-minimising** frame or the rings twist. The elbow dip is a sharp
+      reversal of the kind that gave the shoulders Catmull-Rom flanges, so the
+      monotone cubic is already the right interpolant. The three girth stations
+      carry **incompatible ANSUR protocols** and each has to say which.
+
+      The shoulder gets four treatments, cheapest first, with the structural
+      reason it resists a sweep: `ENVELOPE_RINGS` is `['crotch', 'shoulder']`,
+      the only two rings not solved to a girth and the only two branch points —
+      tree node 41, written this session.
+
+      Joint inference is an **existing capability with invented constants**:
+      `shoulderJoints()`'s `1.12`, `−1.2` and `−1.5·hf` have no provenance, the
+      same fault as §1.4's hand-written range. And the measurement sheet already
+      holds the test, because **M15 is taken with the arm bent** — it measures
+      the articulated chain, so M14/M15/M16 plus `longueur du dessous de bras`
+      over-determine it. That is what makes an inferred joint checkable, and it
+      matters because girths are met by construction: a wrong elbow would pass a
+      girth round trip and fail M15.
+
+      §7c records that the crotch, legs and knees get the same process later, in
+      **their own pair** (rule 11), and the one consequence for now: build the
+      sweep generically, not as an `armSweep()`. It also carries forward the two
+      findings that pair would otherwise rediscover — the leg envelope was
+      already tried and removed, and `legSpanAt` flags rather than reports past
+      70° from vertical.
+
+      No code changed and no tree node was written beyond node 41: the rest is
+      proposals under consideration, and the field names come from the web,
+      which is not a source for a node (rule 0). Committed on `master`.
+
 - [x] **3. Record the bones-envelope-volume option. DONE 2026-11-29.** At the
       user's instruction — *"Ok, well that seems like an option, so record this
       as an option"* — spec **§7a**, and candidate **(e)** added to §7

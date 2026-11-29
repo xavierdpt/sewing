@@ -349,6 +349,30 @@ Rule 0: these are not to be settled by picking one. Each changes what gets built
    fitted to the measurements, which is the MakeHuman route and which the
    project's premise (§2) argues against; (e) **a simulated envelope over
    bones**, which is §7a.
+2. **Does the torso surface change when the arm moves, or only the arm?**
+   T2 can be had cheaply — move the joint and the shoulder *ring* with
+   `armRaise` — or properly, by deforming the surface near the armscye. The
+   first keeps `(u, v)` intact. The second is what a photograph of a raised
+   shoulder looks like.
+3. **Is the elbow's extra length modelled or measured?** `circonférence du
+   coude` taken bent is a tape measurement a person can give. +40 % posterior
+   skin strain (§5.4) is a model. The first is in this project's idiom; the
+   second is what makes the arm respond to `elbowFlex`.
+4. **How many poses, and is `elbowFlex` in them?** The eleven `POSES` set no
+   elbow angle. Adding one means every pose row grows a field and
+   `tools/poses.mjs`'s table changes shape.
+5. **Does the arm stop at the wrist?** M18 and `handGirth` differ by whether
+   anything is ever drafted over a hand.
+6. **Where do the new rows go?** The arms dialog has the hand-written range
+   (§1.4); the measurements dialog has the derived ones and the unit conversion.
+   Putting arm girths in the second means teaching `measurementRanges()` about
+   ANSUR II, which is the right answer and is more work than it looks.
+7. **Is `includeArms` default-on still right?** `docs/10-body.md` §6 records
+   that draping with arm collision on is *meaningless* until the gores are
+   trimmed against the armscye, and `params.armsCollide` is `true`
+   (`main.js:148`). A better arm makes that worse, not better, until the
+   armhole exists.
+
 ## 7a. Option (e): bones, a strain-limited envelope, and a volume constraint
 
 **From the user, 2026-11-29**, recorded as an option and not as a decision:
@@ -436,29 +460,141 @@ routes around both by making volume a **constraint** rather than an artefact of
 a blend, which is why the two artefact names in §5.2 are what to look for in
 its first render.
 
-2. **Does the torso surface change when the arm moves, or only the arm?**
-   T2 can be had cheaply — move the joint and the shoulder *ring* with
-   `armRaise` — or properly, by deforming the surface near the armscye. The
-   first keeps `(u, v)` intact. The second is what a photograph of a raised
-   shoulder looks like.
-3. **Is the elbow's extra length modelled or measured?** `circonférence du
-   coude` taken bent is a tape measurement a person can give. +40 % posterior
-   skin strain (§5.4) is a model. The first is in this project's idiom; the
-   second is what makes the arm respond to `elbowFlex`.
-4. **How many poses, and is `elbowFlex` in them?** The eleven `POSES` set no
-   elbow angle. Adding one means every pose row grows a field and
-   `tools/poses.mjs`'s table changes shape.
-5. **Does the arm stop at the wrist?** M18 and `handGirth` differ by whether
-   anything is ever drafted over a hand.
-6. **Where do the new rows go?** The arms dialog has the hand-written range
-   (§1.4); the measurements dialog has the derived ones and the unit conversion.
-   Putting arm girths in the second means teaching `measurementRanges()` about
-   ANSUR II, which is the right answer and is more work than it looks.
-7. **Is `includeArms` default-on still right?** `docs/10-body.md` §6 records
-   that draping with arm collision on is *meaningless* until the gores are
-   trimmed against the armscye, and `params.armsCollide` is `true`
-   (`main.js:148`). A better arm makes that worse, not better, until the
-   armhole exists.
+## 7b. Option (e2): a skeleton, girth profiles swept along it, and inferred joints
+
+**From the user, 2026-11-29**, recorded as an option and not as a decision. Three
+proposals in one, which refine option (e) rather than compete with it: the sweep
+below builds the **rest mesh** that (e)'s envelope then simulates, and on its own,
+with the rings simply carried by the bones, it is the cheaper half of the same idea.
+
+> *"we could also use a body skeleton in a nominal position, and approximate with
+> a series of circles or ellipses or appropriate shapes. So for example, starting
+> near the hand, going towards the shoulder, we know that the circumferences of
+> these shapes must reach a maximum before the elbow, then go down at the elbow,
+> then get slighly bigger until the shoulder. [...] Then around the circumference,
+> take an number of points and join them, and that makes an approximate mesh
+> system. And then use that mesh as a basis to compute the deformations when there
+> are movements."*
+>
+> *"The trickiest part is the shoulder, I don't know how that can be handled."*
+>
+> *"from outside measurements, we must infer the positions of articulations, and
+> given these measurements + inferred positions of articulations, we can compute
+> how the shapes change with movements."*
+
+### The sweep is what the torso already is
+
+The torso is a stack of superellipse rings solved to girths and lofted, so this is
+that construction generalised from the vertical to a bone. The field's name for it
+is a **generalized cylinder** (swept cross-sections along a spine curve). What the
+tree's *The two rings that are not girth-driven are the two places the body
+branches* records about reuse:
+
+- **reusable unchanged** — `axesFor(girth, ratio, n)` is pure, as are `superUnit`,
+  `superPerimeter` and `monotone`;
+- **not reusable** — `point(u, v)` is hardwired to a vertical stack and has no
+  frame per station. A sweep needs one, and it must be a **rotation-minimising**
+  frame (parallel transport, or Wang's double reflection); a naively rebuilt frame
+  twists the rings along the bone, which is the classic swept-surface defect.
+
+**The elbow dip is the interpolant's trap.** A Catmull-Rom overshot the
+shoulder-to-neck taper and gave the body two pointed flanges, which is why the
+loft is a Fritsch–Carlson monotone cubic. A profile that rises to a maximum, dips
+at the elbow and rises again has exactly that kind of reversal, so the monotone
+cubic is already the right interpolant and the wrong one is known by name.
+
+**The stations have incompatible protocols**, and mixing them silently would be a
+measurement fault rather than a geometry one: ANSUR II takes forearm circumference
+with the elbow flexed 90° and the fist clenched, elbow circumference over the
+olecranon, wrist circumference over the stylion (§5.5). Each station has to carry
+the protocol it came from.
+
+### The shoulder, and why it resists this
+
+`ENVELOPE_RINGS = ['crotch', 'shoulder']` are the only two rings whose semi-axes do
+not come from a measured girth, and they are exactly the two heights at which a
+body stops being one loop — two below the crotch, three at the shoulder. **The tube
+already carries one exception per branch point**, and each is an envelope around
+something it cannot express. So the user's instinct is right and the code agrees
+with it: no single family of cross-sections covers a deltoid wrapping from clavicle
+over humerus.
+
+Four treatments, cheapest first, and they are not exclusive:
+
+1. **Leave the shoulder alone and couple it.** Keep the torso's rings, move the
+   shoulder ring and the joint together with `armRaise` through the ≈2:1
+   scapulohumeral rhythm (§5.3). Gets T2 and T5, does not get T1's continuous
+   silhouette, and keeps `(u, v)` untouched.
+2. **Make the shoulder a seam rather than a sweep.** The torso's rings stop at
+   armpit level, the arm's sweep starts below the deltoid, and the gap is a blend
+   patch whose boundary **is** the armscye. The hard geometry is then confined to
+   one patch whose boundary is where the garment has a seam anyway: the body
+   becomes an atlas of charts meeting at seams, which is what a garment is.
+3. **A smooth implicit union, for display and collision only.** `sdf.js` already
+   unions capsules into the level set; a smooth-min blend gives a continuous
+   silhouette free. Marching a mesh out of it loses `(u, v)`, so this stays on the
+   collision side of the split the tree's *The body is two representations*
+   describes, never the drafting side.
+4. **A yoke of its own**, a patch driven by M14 and the shoulder slope — which is
+   what patternmaking does with that region.
+
+**Measure first.** The shoulder is where this project has already been wrong twice
+— the Catmull-Rom flanges, and the detached slab from inverted rings — and
+`tools/arms.mjs` (todo item 2) is the baseline that would catch a third.
+
+### Inferring the joints is an existing capability with invented constants
+
+`build()` already infers interior quantities from external tape measurements by
+bisection: neck height from the back length, apex height from `frontLength −
+bustHeight`, bust projection from the bust girth. And it already infers a joint —
+`shoulderJoints()` puts it at `x = ±(backWidth·1.12/2 − 1.2)`,
+`y = heights.shoulder − 1.5·hf`, `z = 0`.
+
+**Those three constants have no provenance**, which is the same fault as the
+hand-written `15, 60` of §1.4 and the invented bounds that
+`todos/body-measurements-spec.md` §3 removed. Joint-centre estimation from external
+landmarks is a published problem in biomechanics — regressions for the
+glenohumeral centre from the acromion, for the hip centre from pelvic landmarks —
+and the elbow and wrist axes are defined by the epicondyles and the stylion. That
+is where replacements for those constants should come from.
+
+**The measurement sheet already contains the test.** M15, *longueur du bras*, is
+taken with the arm **bent**, so it measures the articulated chain rather than a
+straight segment. M16 places the elbow, M15 − M16 gives the forearm, M14 places the
+shoulder point, and `longueur du dessous de bras` (armpit to wrist) is a second,
+independent path to the same wrist. The chain is therefore **over-determined**, and
+that is what makes inferred joints checkable in the same shape as `measure()` and
+its gate. It matters because the girths are met *by construction*: a wrong elbow
+position would still pass a girth round trip, and would not pass M15.
+
+## 7c. The same construction is intended for the crotch, the legs and the knees
+
+**From the user, 2026-11-29:** *"also later will apply the same process to the
+crotch, legs and knees"*. Later, and in **its own spec + todo pair** when it comes,
+because something new gets a new pair rather than an item on this queue (rule 11).
+It is recorded here for the one consequence it has *now*:
+
+**whatever is built for the arm is built generically** — a bone chain, a girth
+profile with named stations, a ring builder and a frame — not as an `armSweep()`
+that a leg version would later have to be copied out of.
+
+Three things already in the repository say the generalisation is real rather than
+aspirational. The lower body **already has a girth profile**, `thighGirth` →
+`midThighGirth` → `kneeGirth`, with 0 meaning *taper smoothly*; it is simply not
+swept with a frame. The legs are already jointed tapered capsules with `legSpread`,
+`legForward` and `stride`, and `legSpanAt()` already answers a harder question than
+anything the arms are asked. And **the crotch is the other branch point** — the
+second `ENVELOPE_RING` — so the shoulder treatments above are the crotch
+treatments too.
+
+Two warnings for that pair, from this repository's own record, so they are not
+rediscovered: an **envelope around both legs was already tried and removed**,
+because posing the legs left the envelope behind and a seated figure rendered as a
+vertical column with legs out of it sideways (`docs/10-body.md` §5); and
+**`legSpanAt` flags rather than reports** past about 70° from vertical, because
+there a horizontal plane slices the thigh along its length and the hull it returns
+is not a girth anything has to pass over. A swept leg surface inherits both
+problems.
 
 ## 8. Done
 
