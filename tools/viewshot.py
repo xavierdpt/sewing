@@ -11,16 +11,20 @@ render loop is requestAnimationFrame, which headless does not fire -- see
     python3 tools/viewshot.py out.png
     python3 tools/viewshot.py out.png --eval "document.querySelectorAll('.menubar-item')[0].click()"
     python3 tools/viewshot.py out.png --size 1600x1000 --frames 60
-    python3 tools/viewshot.py out.png --url http://127.0.0.1:8777   # the container
 
-**By default this measures the REPOSITORY**, not whatever is deployed: it
-starts its own `http.server` over `app/` and navigates to that. `--url` points
-it at an already-running server instead, which is the only way to check the
-page a person is actually looking at -- the run image bakes `app/` in with
-`COPY . .` rather than mounting it, so a container serves the `app/` of
-whenever it was built. A removed control once survived on `:8777` for 26 hours
-while four runs of this tool correctly reported it gone from the working tree
+**It drives the SERVED page, at http://127.0.0.1:8777, and there is no other
+thing it can do.** That is the page a person is actually looking at, and rule
+12 is the reason: the run image bakes `app/` in with `COPY . .` rather than
+mounting it, so a container serves the `app/` of whenever it was built. A
+removed control once survived on `:8777` for 26 hours while four runs of this
+tool correctly reported it gone from the working tree
 (`todos/served-page-spec.md`).
+
+It used to serve `app/` from the repository itself when no `--url` was given,
+which meant every run began with a question -- which copy did this measure? --
+and the wrong answer was available by default. That path is gone. `--url` now
+only moves the address, for a container on another port. If nothing is
+listening, this says so and stops rather than measuring something else.
 
 Exits non-zero if the page logged an error, so a broken viewer fails loudly
 instead of producing a plausible picture.
@@ -29,8 +33,6 @@ import argparse, asyncio, base64, json, os, pathlib, shutil, socket, subprocess,
 
 import websockets
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-APP = ROOT / 'app'
 
 
 def free_port():
@@ -125,17 +127,18 @@ class CDP:
 
 
 async def run(args):
-    # The server is started ONLY when no --url was given, so the two paths
-    # cannot both happen: pointing at a container while also serving the
-    # repository on another port is the confusion this flag exists to end.
+    # One path. There is nothing to choose here and nothing to get wrong: this
+    # drives whatever is serving the page, and if that is not running it says
+    # so rather than quietly serving a different copy.
     server = None
-    if args.url:
-        target = args.url if urllib.parse.urlparse(args.url).path else args.url + '/'
-    else:
-        port = free_port()
-        server = subprocess.Popen([sys.executable, '-m', 'http.server', str(port), '--directory', str(APP)],
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        target = f'http://127.0.0.1:{port}/index.html'
+    target = args.url if urllib.parse.urlparse(args.url).path else args.url + '/'
+    try:
+        with urllib.request.urlopen(target, timeout=2):
+            pass
+    except Exception:
+        sys.exit(f'nothing is serving {target}.\n'
+                 '  ./docker/app/appdocker.sh build && ./docker/app/appdocker.sh start\n'
+                 'builds the page and serves it there (CLAUDE.md rule 12).')
     dbg = free_port()
     profile = tempfile.mkdtemp(prefix='viewshot-')
     w, h = (int(v) for v in args.size.split('x'))
@@ -188,8 +191,8 @@ def main():
     ap.add_argument('--settle', type=float, default=4.0, help='seconds to wait for the page to boot')
     ap.add_argument('--eval', action='append', help='JS to run before the shot; repeatable')
     ap.add_argument('--clear-ui-state', action='store_true', help='forget remembered dialog positions first')
-    ap.add_argument('--url', help='drive an already-running server (e.g. the container on '
-                                 'http://127.0.0.1:8777) instead of serving app/ from the repository')
+    ap.add_argument('--url', default='http://127.0.0.1:8777',
+                    help='where the page is served (default: the container on :8777)')
     args = ap.parse_args()
     sys.exit(asyncio.run(run(args)))
 
