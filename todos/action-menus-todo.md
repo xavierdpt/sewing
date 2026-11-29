@@ -3,11 +3,77 @@
 The queue for [action-menus-spec.md](action-menus-spec.md). Newest on top; an
 item is marked done, never deleted, and the spec references it back (rule 11).
 
-- [ ] **6. The three actions the request did not name** — `K` (draft, sew and
-      hang the flared skirt), `re-draft for this body` in `pattern`, and
-      `re-drape what is on screen now` in `the drape`. Each changes what is on
-      screen, so each meets the criterion in §0, and none of them was named by
-      the user. Opened rather than done (spec §1).
+- [x] **7. `draft, sew and hang it [K]` and `put the pieces on the table [T]`
+      onto the actions menu** — done 2026-11-29, asked for by the user:
+      *"'draft, sew and hang it' is also an action so it must be moved to the
+      action menu. Same for 'put the pieces on the table'. And these two
+      actions, as other actions, must be documented in the user guide."*
+
+      Two `actionsMenu.command` entries in `main.js`, between `try the current
+      pattern on` and `1. lay the pieces out`, running `startSkirt` and
+      `openTable`; the two panel rows removed (`fSkirt`'s `k`, `fTable`'s
+      `t`), which is spec §2 applied to them.
+
+      **Driven on the served page** after a rebuild (rule 12), `python3
+      tools/viewshot.py --url http://127.0.0.1:8777`, every figure read off
+      `:8777`. The menu reads six entries: `try the current pattern on | draft,
+      sew and hang it [K] | put the pieces on the table [T] | 1. lay the pieces
+      out [J] | 2. sew / stop the seams [W] | 3. weld what closed, and drop
+      [X]`. Both new entries picked by a real click:
+
+      | picked | what the page did |
+      |---|---|
+      | `draft, sew and hang it [K]` | *4 panels, waist ring 78.3 cm, hem 160 cm (flare 2.044x, gather 1x); each panel is a 21.28 deg sector* |
+      | `put the pieces on the table [T]` | *4 pieces on the table. Pick a tool, then drag from an apex outwards. U undoes. J lifts them onto the body.* |
+
+      Each pick closed its menu (0 pops open after), **no bar entry lit and no
+      entry carried a dot** — §3's requirement, measured again now that the
+      menu is six entries. Frames were pumped between the picks, for the reason
+      item 3 records. The panel: **7 sections, 76 rows** (78 before), and
+      neither removed label found anywhere in it.
+
+      `node test/run.mjs` (rule 6): **304 PASS**, `ALL CHECKS PASSED`, exit 0
+      -- the count CLAUDE.md records, unchanged, as item 4 expected: moving a
+      button is page wiring and the gate covers none of it.
+
+      Documents and the tree corrected in the same turn (rule 10):
+      `17-interface.md` — the bar reads *ten commands*, the `actions ▾` row
+      lists all six, the migration count says *fourteen buttons on 2026-11-28
+      and two more on 2026-11-29*, and *"A menu of commands"* gains the
+      2026-11-29 paragraph with the 78 → 76 reading; `04-software.md` — the key
+      list's preamble names `K` and `T` as entries too, and says which keys are
+      left with only a panel row (`space`, `U`, `D`, `A`, `C`). The spec: §0
+      records the widening in the user's words, §1's table is six rows and its
+      *"K is not on the actions menu"* paragraph is now two items wide, §2
+      gains the two removals, §6 the acceptance.
+
+      The tree, in one editing session after a `before-actions-k-t` snapshot:
+      node **23** retitled *The actions menu: the six things that change the
+      screen* and rewritten -- six rows in its table, a *Which route to pick*
+      section separating the two whole-garment routes from the table, and the
+      2026-11-29 readings; node **14**'s `A menu of commands` lists all six and
+      its panel figure falls to 76 rows; node **6** (`Circle-skirt workflow`)
+      now says each of its five keys is also an `actions` entry, and marks the
+      two folders that lost their button while keeping their fields.
+      `kt_check`: no problems.
+
+      **`kt_add_link` still rejects `to_id`** -- *Expected number, received
+      string* -- although 7c1efc8 fixed exactly that. The fix is in `kt/`; the
+      running MCP server was started before it, so it is serving the old
+      schema and a restart is the user's to make. Two consequences left
+      standing: node 23's link note to node 6 still reads *"the same four steps
+      as keys"*, and node 6 has no link row back to node 23. Both
+      cross-references are in the prose by title, which is what
+      `kt/writing_style.md` asks for; the rows are not.
+
+- [ ] **6. The two actions the request still has not named** — `re-draft for
+      this body` in `pattern` and `re-drape what is on screen now` in `the
+      drape`. Each changes what is on screen, so each meets the criterion in
+      §0, and neither was named by the user. Opened rather than done (spec §1).
+      *Originally:* **The three actions the request did not name** — `K` (draft,
+      sew and hang the flared skirt), `re-draft for this body` in `pattern`, and
+      `re-drape what is on screen now` in `the drape`. `K` was asked for on
+      2026-11-29 and is item 7.
 
 - [x] **5. Correct the documents and the tree in the same turn** — done
       2026-11-28. `17-interface.md`: the bar table gains the two menus and

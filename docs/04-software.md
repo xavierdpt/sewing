@@ -273,7 +273,11 @@ Keys, read off the handler rather than off the help strip. The strip said
 `T try on` and omitted `X` until 2026-11-28, when it was checked key by key
 against the handler and corrected with the actions menu
 ([action-menus-spec.md](../todos/action-menus-spec.md) §4); the two now agree,
-and the agreement was driven, not read:
+and the agreement was driven, not read. **`K` and `T` are entries on the
+actions menu as well as keys** — `draft, sew and hang it [K]` and `put the
+pieces on the table [T]`, moved there from the panel on 2026-11-29 — which
+leaves `space`, `U`, `D`, `A` and `C` as the keys whose only control is still
+a row in the panel:
 
 `space` play/pause, or relax 20 where there is no simulation · `E` export OBJ · `P` print the pattern ·
 `I` import a pattern · `T` open the **cutting table** · `U` undo a table edit ·

@@ -2681,6 +2681,18 @@ actionsMenu.command({
   label: 'try the current pattern on', run: tryOnCurrent,
   hint: 'sew the pattern in hand and lay it on the body geometrically: no physics, no clock',
 });
+// The other whole-garment route: one key that drafts, sews and hangs the
+// flared skirt without stopping. Moved off the `flare and gathers` folder on
+// the user's instruction, 2026-11-29: it changes what is on screen, so it is
+// an action (todos/action-menus-spec.md section 1).
+actionsMenu.command({
+  label: 'draft, sew and hang it [K]', run: startSkirt,
+  hint: 'draft the flared skirt from the sliders, sew it flat, pin the waistband and hang it: the whole run, one press',
+});
+actionsMenu.command({
+  label: 'put the pieces on the table [T]', run: () => openTable(),
+  hint: 'lay whatever pattern is in hand flat on the cutting table beside the body, camera straight down, ready to edit',
+});
 // 1-2-3 because J -> W -> X is a real sequence, and this menu is now the only
 // place it is written down: it used to be numbered inside two folders.
 actionsMenu.command({
@@ -2890,7 +2902,6 @@ fSkirt.add(params, 'skirtLengthCm', 20, 100, 1).name('length cm');
 fSkirt.add(params, 'skirtGather', 1, 3, 0.1).name('gather (1 = flat, 2 = dirndl)');
 fSkirt.add(params, 'skirtEaseCm', 0, 4, 0.5).name('waist ease cm');
 fSkirt.add(params, 'skirtEdge', 2, 5, 0.25).name('triangle edge cm');
-fSkirt.add({ k: startSkirt }, 'k').name('draft, sew and hang it [K]');
 fSkirt.add(params, 'standoffCm', 2, 20, 1).name('arrange this far out, cm');
 fSkirt.add(params, 'stitchSeconds', 0.5, 6, 0.5).name('seconds to sew the seams');
 fSkirt.add(params, 'pinWaist').name('waistband (off = it slides off)');
@@ -3019,7 +3030,6 @@ function sayPlanned(id) {
 }
 
 const fTable = gui.addFolder('the cutting table -- edit the pieces');
-fTable.add({ t: openTable }, 't').name('put the pieces on the table [T]');
 
 // What each gesture means, so the menu says it rather than naming a verb and
 // leaving the drag to be guessed at.

@@ -10,12 +10,20 @@ todo holds the work they imply.
 and X are actions that change what's on screen so they should go in an action
 menu. Export/import actions should go in their own menu."*
 
+**Widened by the user, 2026-11-29:** *"'draft, sew and hang it' is also an
+action so it must be moved to the action menu. Same for 'put the pieces on the
+table'. And these two actions, as other actions, must be documented in the user
+guide."* So two of the three items §1 had opened rather than done are now
+asked for — `K` and `T` — and the criterion is confirmed to be the one §1 read
+off it: a thing that changes what is on screen belongs on the menu, wherever it
+was written.
+
 So two new menubar entries, and they are a different kind of entry from every
 one on the bar so far. `body ▾` and `tests ▾` group **dialogs**: windows that
 hold numbers, which stay open while the garment is watched. These two group
 **commands**: things that happen once, when picked. The grouping criterion the
 user gave is not the code's — it is *what the thing does to the screen*: the
-four actions change what is on it, the exports and the import move a file
+actions change what is on it, the exports and the import move a file
 across the edge of the program.
 
 The second half of the request is **"their own menu"**, which the answer to
@@ -23,15 +31,24 @@ The second half of the request is **"their own menu"**, which the answer to
 
 ## 1. What goes on each menu
 
-**Resolved with the user, 2026-11-28.** Four actions, in the order a garment is
-made, and four file operations:
+**Resolved with the user, 2026-11-28, and widened 2026-11-29.** Six actions,
+in the order a garment is made, and four file operations:
 
 | `actions ▾` | runs | key |
 |---|---|---|
 | `try the current pattern on` | `tryOnCurrent` | — |
+| `draft, sew and hang it` | `startSkirt` | **K** |
+| `put the pieces on the table` | `openTable` | **T** |
 | `1. lay the pieces out` | `startAssembly` | **J** |
 | `2. sew / stop the seams` | `toggleSewing` | **W** |
 | `3. weld what closed, and drop` | `finishAssembly` | **X** |
+
+The last two rows arrived 2026-11-29 (todo item 7). They sit between the
+try-on and the numbered sequence because that is the order a garment is made
+in: the two whole-garment routes first — one geometric, one the flared skirt
+drafted, sewn and hung in a single press — then the table the pieces are
+edited on, then the three steps that lift, sew and drop them. Their rows left
+`flare and gathers` and `the cutting table`, by §2.
 
 | `import / export ▾` | runs | key |
 |---|---|---|
@@ -46,11 +63,11 @@ The numbering `1. 2. 3.` is kept from the folders it came from, because J → W
 that puts a pattern on the body with no physics at all
 (see `fit (static, no physics)`), not step zero of this one.
 
-**K is not on the actions menu, and neither is `re-draft for this body` or
-`re-drape what is on screen now`.** All three change what is on screen and all
-three would fit the criterion, but the user named four things and this spec
-does not widen a request (rule 0's scope clause). They are named here as the
-obvious next items rather than done: item 6 of the todo.
+**`re-draft for this body` and `re-drape what is on screen now` are still not
+on the actions menu.** Both change what is on screen and both fit the
+criterion; `K`, which was the third of these, was asked for on 2026-11-29 and
+done, and these two were not. They stay named rather than done, by rule 0's
+scope clause: item 6 of the todo, now two items wide instead of three.
 
 ## 2. The duplicates are removed, not left behind
 
@@ -75,6 +92,14 @@ before the change:
 Fourteen rows, over seven sections — the same four actions and four file
 operations written out three to five times each, which is why the request
 came: a thing that is in four places has no place.
+
+**Two more rows came out on 2026-11-29**, with the two actions of §1: `draft,
+sew and hang it [K]` out of `flare and gathers` and `put the pieces on the
+table [T]` out of `the cutting table`. Each was the only button in its folder
+that did a whole thing, and each was in exactly one place, so nothing was
+de-duplicated here — the row moved to where the actions are. The panel went
+from **78 rows to 76**, both read off the served container; the two sections
+stayed, with their sliders and their tools.
 
 **The `files` dialog keeps save and load.** Its three file-crossing rows move
 to the new menu, and what is left is `name this dress form`, save/load of the
@@ -151,7 +176,10 @@ That open item is marked done against this pair, not renumbered.
 Items 1, 2 and 3 of [action-menus-todo.md](action-menus-todo.md) are done
 (2026-11-28): `Menu.command`, the two menus with the fourteen rows removed,
 and the whole thing driven on the served page — eight entries picked by a real
-click, every key dispatched. Item 5 carried the documents and the tree.
+click, every key dispatched. Item 5 carried the documents and the tree. Item 7
+added `K` and `T` (2026-11-29), to the same standard: both picked by a real
+click on the served page, both panel rows gone, and the user guide given them,
+which the user asked for in the same breath as the move.
 
 
 - Driven on the **served page** with

@@ -111,7 +111,7 @@ person at the screen can see.
 
 ## What is on the bar so far
 
-Seven entries over eleven dialogs and eight commands, read off the running
+Seven entries over eleven dialogs and ten commands, read off the running
 page rather than off the source — `(unsaved) · body ▾ · fit · actions ▾ ·
 import / export ▾ · files · cloth · tests ▾`:
 
@@ -119,7 +119,7 @@ import / export ▾ · files · cloth · tests ▾`:
 |---|---|---|
 | **body ▾** | *a menu* | → **size and units** (the size chart, the unit, `reframe the view`), **measurements** (titled `measurements (cm)`, 17 sliders + the nested breadth-and-depth 4), **shape**, **asymmetry**, **arms, legs and poses** |
 | **fit** | fit (static, no physics) | the static fit onto the body: nine rows, `relax` and the eight numbers it reads ([fit-dialog-spec.md](../todos/fit-dialog-spec.md)) |
-| **actions ▾** | *a menu of commands* | → `try the current pattern on`, `1. lay the pieces out [J]`, `2. sew / stop the seams [W]`, `3. weld what closed, and drop [X]` ([action-menus-spec.md](../todos/action-menus-spec.md)) |
+| **actions ▾** | *a menu of commands* | → `try the current pattern on`, `draft, sew and hang it [K]`, `put the pieces on the table [T]`, `1. lay the pieces out [J]`, `2. sew / stop the seams [W]`, `3. weld what closed, and drop [X]` ([action-menus-spec.md](../todos/action-menus-spec.md)) |
 | **import / export ▾** | *a menu of commands* | → the pattern JSON in, the pattern SVG and JSON out, the garment OBJ out |
 | **files** | save and load | the dress form and the pattern: saving, not exporting (docs/14-editing.md §5) |
 | **cloth** | cloth | the fabric parameters every test draws on |
@@ -158,8 +158,10 @@ python3 tools/viewshot.py bar.png --clear-ui-state \
 ## Migrating the rest
 
 **Seven sections are still in the single panel** — the shape this document
-opens by calling the problem. (Unchanged by the two command menus of
-2026-11-28: they took fourteen *buttons* off seven sections, and no section.) Measured the same way, reading
+opens by calling the problem. (Unchanged by the command menus: they took
+fourteen *buttons* off seven sections on 2026-11-28 and two more on 2026-11-29
+— `draft, sew and hang it [K]` and `put the pieces on the table [T]` — and no
+section.) Measured the same way, reading
 `.lil-gui.autoPlace > .children > .lil-gui > .title` (the `.root` selector
 also catches the folders *inside* the dialogs, which is how the first reading
 of this counted one too many), 2026-11-28, on the repository copy and on the
@@ -314,6 +316,18 @@ back by this program and an exported SVG being printed and cut.
 [action-menus-spec.md](../todos/action-menus-spec.md), with every entry driven
 through a real click on the served page in
 [action-menus-todo.md](../todos/action-menus-todo.md) item 3.
+
+**Two more actions joined them on 2026-11-29**, on the user's instruction —
+*"'draft, sew and hang it' is also an action so it must be moved to the action
+menu. Same for 'put the pieces on the table'"*. So `draft, sew and hang it
+[K]` left `flare and gathers` and `put the pieces on the table [T]` left `the
+cutting table`, and the actions menu reads six entries: the two whole-garment
+routes, the table, then the numbered three. The panel fell from **78 rows to
+76**, both counts read off the served container, and neither folder lost its
+other rows — `flare and gathers` keeps its seven sliders and `the cutting
+table` its tools, which is §5 of that spec still standing: a section named for
+an action it no longer performs.
+[action-menus-todo.md](../todos/action-menus-todo.md) item 7.
 
 That work also closed the first of the two labels this section used to list:
 
