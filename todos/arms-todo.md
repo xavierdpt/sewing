@@ -22,6 +22,26 @@ bent, and the shoulders able to shrug. The spec's §1 is what exists, §2 the fi
 targets, §4 the missing parameters and §7 the seven questions only the user can
 settle.
 
+- [x] **8. Put the arm into the measurement round trip. DONE 2026-11-29.** `measure()` reported the torso and the legs and **not one arm
+      dimension**, so every arm number was unverified by construction (spec
+      §4.4 item 3). Three rows added: `shoulderLength` (M14, the surface arc at
+      the side from the shoulder joint up to the nape's ring), `upperArmGirth`
+      (M17 round trip), `armLength` (the `0.19 * height` the capsule actually
+      uses, reported so the gap against M15's ~59 cm is visible rather than
+      buried). `shoulderJointV()` is now shared between `shoulderJoints()` and
+      `measure()`, so the seam is measured to the point the arm really hangs
+      from. Five checks in the gate.
+
+      **It corroborates independently.** The default EU 38 body reads
+      **13.53 cm** of shoulder seam, and the bilingual sheet behind tree node 30
+      gives M14 on a size 36 as *about 13.6 cm* — a figure recorded before this
+      row existed. It also responds correctly: `backWidth` 30 → 40 gives
+      11.08 → 16.03 cm, and *Very Sloping Shoulders* lengthens it from 13.53 to
+      14.46.
+
+      Gate **311 PASS, 0 FAIL** (+6). Served page rebuilt and driven (rule 12):
+      it reports the same three numbers.
+
 - [x] **7. Make the shoulder joint follow the torso. DONE 2026-11-29.** Spec
       §1.4, and §7e for the version that was nearly shipped instead. The joint
       is now the surface point at a fixed `(u, v)` — the same one the armscye
@@ -241,13 +261,33 @@ settle.
 
 ## Next
 
+**The direction is decided** (spec §7, D1–D7, and §7f for the order). The limb
+becomes swept rings along a bone chain; the envelope of option (e) is a later
+deformation layer over that rest mesh, not the first thing built. Queued in the
+order §7f gives, each step shippable on its own:
+
+- **9. A two-segment arm: upper arm + tapered forearm.** `elbowFlex`, segment
+  lengths from M16 and M15 − M16, radius tapering to M18 at the wrist. The
+  collider already carries tapered capsules — `sdf.js:284` pushes `rA`/`rB` and
+  the legs already use them — so **T3** costs little, and T4 becomes a number
+  that can be measured before anything is built to produce it. Still capsules,
+  so step 11 can throw it away cheaply. Needs D6's measurement rows first, or
+  it has nowhere to read M16 and M18 from.
+- **10. Couple the shoulder ring to `armRaise`** at the ≈2:1 scapulohumeral
+  rhythm. **T2 and T5.** Independent of 9 and 11.
+- **11. Replace the capsules with generic swept rings** over a bone chain —
+  written generically, because §7c's crotch, legs and knees get the same
+  construction. **T1.**
+- **12. The envelope and volume layer** over that rest mesh. **T4**'s stretch.
+  Needs a skin-like strain ceiling, not the fabric's 6.1 % (§7d).
+
 - **6. Export the volume constraint to wasm and give it a closed body mesh.**
   The wiring item 5 deliberately left out: the four functions into both
   `EXPORTED_FUNCTIONS` lists, a rebuild of `build/sewcloth.mjs`, and a caller
   that hands the solver the faces of a body closed at neck and crotch. It
   changes what the page loads, so it needs the gate and rule 12's rebuild of
-  the container. **Blocked on §7 question 1** — there is no reason to wire a
-  body envelope in before the representation is chosen.
+  the container. **Now ordered after 11**, not blocked: D1 puts the envelope
+  after the swept rest mesh, so this is step 12's wiring.
 
 ## Next, and why it is next
 

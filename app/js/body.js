@@ -997,6 +997,26 @@ export class Body {
       // measured off the legs, not off a ring: there is no knee ring any more
       acrossKnees: this.legSpanAt(this.heights.knee).widthCm,
       bustProjection: this.bustProjection,
+      // --- the arm. Three rows, and the reason they are here is `measure()`'s
+      // whole purpose: a measurement the body cannot be asked to report back is
+      // unverified by construction (todos/arms-spec.md section 4.4 item 3).
+      // Until 2026-11-29 not one arm dimension was in this table.
+      //
+      // M14, the shoulder seam: the surface arc at the side of the body from
+      // the shoulder joint up to the nape's ring. It is DERIVED here, not
+      // asked -- `backWidth` and `shoulderSlope` decide it between them -- so
+      // this row is what makes the consequence readable before anything tries
+      // to make it settable.
+      shoulderLength: this.arcLength(0.25, this.shoulderJointV(), NAPE_V),
+      // M17 round trip: the capsule's radius came from the girth, so this says
+      // only that nothing mangled it on the way. `thighGirth` above is the
+      // same shape of check.
+      upperArmGirth: 2 * Math.PI * (this.M.upperArmGirth / (2 * Math.PI)),
+      // M15/M16 have nowhere to go yet, and this is the number standing in for
+      // both: the capsule is `0.19 * height` long, an upper arm with no elbow
+      // and no forearm. Reported so the gap against a real arm length is
+      // visible in the table rather than buried in `armSegments`.
+      armLength: 0.19 * this.M.height,
     };
   }
 
@@ -1202,6 +1222,17 @@ export class Body {
    * NOT applied here any more: it reaches the joint through `point()`, and
    * subtracting it a second time would double-count it.
    */
+  /**
+   * The v the shoulder joint sits at. Shared, so that `measure()` reads the
+   * shoulder seam to the same point the arm actually hangs from -- a
+   * re-measurement that used its own idea of where the shoulder is would be
+   * measuring something the body does not have.
+   */
+  shoulderJointV() {
+    const vS = this.landmarkV('shoulder'), vN = this.landmarkV('neck');
+    return vS + SHOULDER_JOINT_V * (vN - vS);
+  }
+
   shoulderJoints() {
     // A FIXED PARAMETRIC POSITION, not a height. The first version of this
     // took `vOfY(heights.shoulder - 1.5 * hf)`, and that drifts: `yj` is
@@ -1210,8 +1241,7 @@ export class Body {
     // 1.2 cm and the same height is then a different fraction of a compressed
     // stack. In the sharp shoulder-to-neck taper that moved the joint 5 cm
     // inboard and opened the armscye from 41 cm to 74 (measured, 2026-11-29).
-    const vS = this.landmarkV('shoulder'), vN = this.landmarkV('neck');
-    const v = vS + SHOULDER_JOINT_V * (vN - vS);
+    const v = this.shoulderJointV();
     // u = 0.25 is the -x side, which is side -1. The armscye walk starts from
     // exactly this (u, v), so the two cannot disagree about where the arm meets
     // the torso.

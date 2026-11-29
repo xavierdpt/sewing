@@ -349,43 +349,83 @@ bunny. Three consequences:
   the side-car is already a working path for anything that needs Blender's own
   deformation.
 
-## 7. Open questions — for the user, not for the writer
+## 7. The decisions, and what they were made from
 
-Rule 0: these are not to be settled by picking one. Each changes what gets built.
+**Settled by the assistant on the user's instruction, 2026-11-29:** *"You are
+supposed to make the decision that will make this project go to a direction
+that works."* They had been written as seven open questions. Each is now a
+decision with the evidence it rests on, so that overturning one is cheap and
+obvious rather than a re-derivation — the user can reverse any of these and the
+reason it was taken is written beside it.
 
-1. **How is the limb represented?** The five candidates, in increasing cost:
-   (a) **more capsules** — upper arm + tapered forearm, two angles plus
-   `elbowFlex`; keeps every existing code path, cannot do T1's continuous
-   silhouette or T4's stretch; (b) **a swept surface** with its own `(s, θ)`
-   parametrisation, annotated with elbow and wrist, stitched to the torso at the
-   armscye; (c) **a skinned mesh** generated from the measurements — the games
-   answer, and what T1 literally asks for; (d) **an imported CC0 base mesh**
-   fitted to the measurements, which is the MakeHuman route and which the
-   project's premise (§2) argues against; (e) **a simulated envelope over
-   bones**, which is §7a.
-2. **Does the torso surface change when the arm moves, or only the arm?**
-   T2 can be had cheaply — move the joint and the shoulder *ring* with
-   `armRaise` — or properly, by deforming the surface near the armscye. The
-   first keeps `(u, v)` intact. The second is what a photograph of a raised
-   shoulder looks like.
-3. **Is the elbow's extra length modelled or measured?** `circonférence du
-   coude` taken bent is a tape measurement a person can give. +40 % posterior
-   skin strain (§5.4) is a model. The first is in this project's idiom; the
-   second is what makes the arm respond to `elbowFlex`.
-4. **How many poses, and is `elbowFlex` in them?** The eleven `POSES` set no
-   elbow angle. Adding one means every pose row grows a field and
-   `tools/poses.mjs`'s table changes shape.
-5. **Does the arm stop at the wrist?** M18 and `handGirth` differ by whether
-   anything is ever drafted over a hand.
-6. **Where do the new rows go?** The arms dialog has the hand-written range
-   (§1.4); the measurements dialog has the derived ones and the unit conversion.
-   Putting arm girths in the second means teaching `measurementRanges()` about
-   ANSUR II, which is the right answer and is more work than it looks.
-7. **Is `includeArms` default-on still right?** `docs/10-body.md` §6 records
-   that draping with arm collision on is *meaningless* until the gores are
-   trimmed against the armscye, and `params.armsCollide` is `true`
-   (`main.js:148`). A better arm makes that worse, not better, until the
-   armhole exists.
+### D1. The limb is swept rings along a bone chain — option (b)/(e2)
+
+**Rejected, with the reason each time:**
+
+- **(a) more capsules.** Cannot produce T1's continuous silhouette or T4's
+  stretch, by construction. It is the only option that delivers none of the
+  five targets.
+- **(c) a skinned mesh** and **(d) an imported CC0 base mesh.** Both lose the
+  `(u, v)` annotation, and §2's second constraint is that **nothing unannotated
+  can be drafted on** — it fails in the drafting path, not in the solver. (d)
+  additionally fails the measurement-driven premise and cannot be built here
+  anyway: MPFB2 needs Blender ≥ 4.2 and this machine has 4.0.2 (§6).
+- **(e) the envelope, as the first layer.** It is *proven* — §7d — but §7d also
+  found it needs a skin-like strain ceiling rather than a fabric one, and §7a's
+  inverse problem (what a person types is the measurement of a *settled* result)
+  has an unknown cost. It is the right **second** layer, not the first.
+
+**Chosen (b)/(e2), because it is the construction this project already owns.**
+`axesFor`, `superUnit`, `superPerimeter` and `monotone` are reusable unchanged;
+the elbow dip's interpolant trap is already solved by the monotone cubic; the
+lower body already has a girth profile waiting for it (§7c); and the chart is
+annotated by construction, so the drafting path survives. The envelope of (e)
+is then a **deformation layer over this rest mesh**, added when T4 needs it and
+not before.
+
+### D2. The torso moves with the arm, but only through the shoulder ring
+
+§7b treatment 1. The shoulder ring and the joint travel together with
+`armRaise` at the ≈2:1 scapulohumeral rhythm (§5.3), which delivers **T2 and
+T5** and leaves `(u, v)` untouched. Treatment 2 — the blend patch whose boundary
+is the armscye — is held in reserve for T1 and is not done speculatively: the
+shoulder is where this project has been wrong twice already (§7b), and item 7
+showed that even a two-line change there moves the armscye.
+
+### D3. The elbow's extra length is measured first, modelled later
+
+`circonférence du coude`, taken bent, is a tape measurement a person can give,
+and that is this project's idiom. The +40 % posterior skin strain of §5.4
+becomes the model only when the envelope layer of D1 arrives — at which point
+it is a prediction the tape can check, which is better than either alone.
+
+### D4. `elbowFlex` joins the poses, defaulted so no pose changes
+
+Every existing `POSES` row gains nothing: the default is the straight arm the
+eleven poses already imply, so `tools/poses.mjs` and the gate read exactly what
+they read today. New rows may set it.
+
+### D5. The arm stops at the wrist
+
+M18 is in; `handGirth` is out. A sleeve needs a wrist, not a hand, and §4.2
+already says so. Revisit only if something is ever drafted over a hand.
+
+### D6. Arm measurements go in the measurements dialog, with derived bounds
+
+Not the arms dialog. That means teaching `measurementRanges()` about arm
+dimensions, with **ANSUR II** (§5.5) as their `SIZE_CHART` equivalent, and
+fixing `upperArmGirth`'s hand-written `15, 60` (§1.4) in the same change rather
+than adding four more rows beside it. The arms dialog keeps the pose angles and
+the display switches, which are not measurements.
+
+### D7. `includeArms` stays on, and the armhole is what changes
+
+Reversed from the proposal to default it off. `docs/10-body.md` §6 is right
+that draping with arm collision on is meaningless **while the gores run straight
+through the arm** — but the fix for that is the armhole, not hiding the
+collision. Switching the default off would make the page quietly stop reporting
+a real conflict, which is the opposite of what the rest of this project does
+with bad news. It stays on and reads badly until trimming lands.
 
 ## 7a. Option (e): bones, a strain-limited envelope, and a volume constraint
 
@@ -710,6 +750,25 @@ wrong instrument to judge item 7 by, because it measures the thing the fix was
 aimed at. The armscye — the number a pattern is actually cut against — only
 moved in `tools/poses.mjs`. A fix verified solely by the instrument it was
 designed against is not verified.
+
+## 7f. The order the work goes in, from D1–D7
+
+Each step is shippable on its own, each is measurable, and none is blocked on a
+later one. That is the property that makes it a direction rather than a plan.
+
+| | step | delivers | gated by |
+|---|---|---|---|
+| **8** | arm measurements into `measure()` and the gate | nothing visible; makes everything after it verifiable (§4.4 item 3) | — |
+| **9** | a **two-segment arm**: upper arm + tapered forearm, `elbowFlex`, driven by M16 and M15 − M16, with M18 as the wrist | **T3** outright, and makes **T4** measurable | 8 |
+| **10** | the shoulder ring coupled to `armRaise` at 2:1 | **T2**, **T5** | — |
+| **11** | the capsules replaced by **generic swept rings** over a bone chain | **T1**; and §7c's legs inherit it | 9 |
+| **12** | the envelope and volume layer over that rest mesh | **T4**'s stretch | 11, and a skin-like strain ceiling (§7d) |
+
+Step 9 is deliberately before step 11: a two-segment arm is still capsules, so
+it costs nothing to throw away, and it is what turns T3 and T4 from arguments
+into numbers. Step 11 then changes the *representation* with those numbers
+already in the gate — which is the order item 7 showed matters, since the
+instrument has to exist before the change it judges.
 
 ## 8. Done
 

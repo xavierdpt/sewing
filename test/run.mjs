@@ -253,6 +253,35 @@ line('arms, shoulders and predefined poses');
     `${inside.signed.toFixed(2)} cm`);
   check('a point far away is outside the arm', b.closestArm([0, 0, 60]).signed > 0);
 
+  // The arm is in the round trip now (todos/arms-todo.md item 8). Until
+  // 2026-11-29 `measure()` reported the torso and the legs and not one arm
+  // dimension, so every arm number in the body was unverified by construction.
+  {
+    const m = b.measure();
+    check('the shoulder seam reads back off the surface',
+      m.shoulderLength > 8 && m.shoulderLength < 22, `${m.shoulderLength.toFixed(2)} cm`);
+    // Not a tolerance anybody chose: 13.6 cm is what the bilingual measurement
+    // sheet gives for M14 on a size 36, recorded in the knowledge tree before
+    // this row existed. The default body is an EU 38, so near it is the test.
+    check('and agrees with the sheet\'s M14 for a near size',
+      Math.abs(m.shoulderLength - 13.6) < 1.5, `${m.shoulderLength.toFixed(2)} vs 13.6 cm`);
+    check('upper arm girth round-trips',
+      Math.abs(m.upperArmGirth - b.m.upperArmGirth) < 1e-6);
+    // M14 is DERIVED, not asked, so the test is that it responds to the two
+    // things that decide it rather than that it hits a number.
+    const wide = new Body({ backWidth: 40 }).measure().shoulderLength;
+    const narrow = new Body({ backWidth: 30 }).measure().shoulderLength;
+    check('a wider back gives a longer shoulder seam',
+      wide > narrow + 2, `${narrow.toFixed(2)} -> ${wide.toFixed(2)} cm`);
+    const sloped = new Body({ shoulderSlope: 'Very Sloping Shoulders' }).measure().shoulderLength;
+    check('a more sloping shoulder gives a longer seam too',
+      sloped > m.shoulderLength, `${m.shoulderLength.toFixed(2)} -> ${sloped.toFixed(2)} cm`);
+    // The gap this pair exists to close, asserted so it cannot close by
+    // accident: the capsule is an UPPER arm, and M15 is about 59 cm.
+    check('the arm is still only an upper arm',
+      m.armLength > 25 && m.armLength < 40, `${m.armLength.toFixed(2)} cm, M15 is ~59`);
+  }
+
   const peri = (body, side = -1) => {
     const loop = body.armscye(side);
     let p = 0;
