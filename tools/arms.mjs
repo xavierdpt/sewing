@@ -54,7 +54,12 @@ for (const name of Object.keys(POSES)) {
 // from "the joint has come unstuck": what matters is whether `apart` MOVES
 // when the surface does. The baseline at zero is the designed offset.
 
-for (const field of ['rotation', 'lateralShift']) {
+// `shoulderDrop` is in this list for a different reason from the other two: it
+// is the one field applied in BOTH places, to the surface in `point()` and to
+// the joint in `shoulderJoints()`. So it is where a fix that takes the joint
+// from the surface could double-count the drop, and the column that would say
+// so is "joint moved" running at twice "surface moved".
+for (const field of ['rotation', 'lateralShift', 'shoulderDrop']) {
   const steps = field === 'rotation' ? [0, 5, 10, 15, 20] : [0, 2, 4, 6, 8];
   console.log(`\n${field}: how far each one travels from its value at 0.`);
   console.log(`${field.padEnd(14)} surface moved   joint moved    apart   change`);

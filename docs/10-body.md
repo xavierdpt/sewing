@@ -263,28 +263,32 @@ positions a garment has to survive, not an animation system:
 ```
 pose                 armscye  cloth in the arm   fit on the torso alone
                         (cm)   verts   deepest   median gap  tension  verdict
-Rest (standing)         47.5      18      3.75         1.00     0.17  good fit
-Arms forward            51.0      12      3.41         1.00     0.17  good fit
-Reach across            54.7      13      3.58         0.96     0.15  good fit
-Arms raised             42.5      10      4.16         1.00     0.17  good fit
-Arms overhead           42.5      10      4.41         1.00     0.17  good fit
-Slouched                41.1      14      3.67         0.93     0.53  TOO SMALL - straining badly
-Walking stride          47.4      18      3.67         1.00     0.17  good fit
-Long stride             47.7      18      3.54         1.00     0.17  good fit
-Climbing stairs         47.5      18      3.61         1.00     0.17  good fit
-Sitting                 50.6      16      3.41         1.00     0.17  good fit
-Legs apart              46.4      18      3.85         1.00     0.17  good fit
+Rest (standing)         46.3      18      3.87         1.00     0.17  good fit
+Arms forward            50.1      12      3.53         1.00     0.17  good fit
+Reach across            59.9      13      3.52         0.96     0.15  good fit
+Arms raised             42.2      10      4.13         1.00     0.17  good fit
+Arms overhead           42.2      10      4.38         1.00     0.17  good fit
+Slouched                47.7      12      3.66         0.93     0.53  TOO SMALL - straining badly
+Walking stride          46.4      18      3.78         1.00     0.17  good fit
+Long stride             46.6      18      3.64         1.00     0.17  good fit
+Climbing stairs         46.3      18      3.71         1.00     0.17  good fit
+Sitting                 49.0      16      3.53         1.00     0.17  good fit
+Legs apart              45.4      16      3.96         1.00     0.17  good fit
 ```
 
-`node tools/poses.mjs`, re-run 2026-11-29. The table above is that run; the one this
-document carried until then was a six-row run from before the measurement work of
-2026-11-28, under the pose's old name *Rest (arms down)*, and every figure in it had
-moved. Read it as three findings:
+`node tools/poses.mjs`, re-run 2026-11-29 **after the shoulder joint was taken from the
+surface** (`todos/arms-todo.md` item 7). The two poses whose figures moved most are the
+two where the joint was demonstrably wrong before: *Reach across* 54.7 -> 59.9 and
+*Slouched* 41.1 -> 47.7, the first because the root now follows the torso's 9 degrees of
+twist and the second because the root used to float 1.23 cm outside the body, which made
+the armhole read smaller than it is. The other nine moved by about a centimetre. Read it
+as three findings:
 
-- **The armscye opens from 41 cm to 55 cm across the eleven poses.** That 14 cm is the
+- **The armscye opens from 42 cm to 60 cm across the eleven poses.** That 18 cm is the
   range of motion a sleeve head and an armhole have to absorb, and it is measured here
-  rather than taken on faith. It is narrowest *Slouched* and widest *Reach across*;
-  raising the arm narrows it, because the capsule swings up out of the torso.
+  rather than taken on faith. It is narrowest with the arms overhead and widest
+  *Reach across*; raising the arm narrows it, because the capsule swings up out of the
+  torso.
 - **The gores survive every posture on the torso alone** (0.15–0.17 % tension) except
   *Slouched*, which now reads **straining badly** rather than merely tight — round
   shoulders stretch the back, and the verdict crossed its threshold when the generator

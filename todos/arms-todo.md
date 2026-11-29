@@ -22,6 +22,39 @@ bent, and the shoulders able to shrug. The spec's §1 is what exists, §2 the fi
 targets, §4 the missing parameters and §7 the seven questions only the user can
 settle.
 
+- [x] **7. Make the shoulder joint follow the torso. DONE 2026-11-29.** Spec
+      §1.4, and §7e for the version that was nearly shipped instead. The joint
+      is now the surface point at a fixed `(u, v)` — the same one the armscye
+      walk starts from — so it carries `rotation`, `lateralShift`, `posture`
+      and `shoulderDrop` without reading any of them. `shoulderDrop` is no
+      longer subtracted by hand, because it now arrives through `point()` and
+      doing both would double-count it; the instrument was extended with a
+      `shoulderDrop` sweep first, precisely to catch that.
+
+      **Measured, against the item 2 baseline.** `rotation` 0 → 20°: the joint
+      moved 0.00 cm before and **6.32** after, against 6.35 of surface.
+      Worst joint-to-surface gap: `lateralShift` 13.94 → **0.93**,
+      `shoulderDrop` 4.25 → **1.40**, *Slouched* 5.12 → **0.22**. Poses with
+      the joint outside the body: 2 → **0**.
+
+      **The armscye moved, and only where it should have.** Nine poses shifted
+      about a centimetre. The two that moved more are the two the measurement
+      had called broken: *Reach across* 54.7 → 59.9, because the root now
+      follows the torso's 9° of twist, and *Slouched* 41.1 → 47.7, because the
+      root used to float 1.23 cm outside the body and made the armhole read
+      smaller than it is. `docs/10-body.md` §6 corrected in the same turn
+      (rule 10), as was tree node 39.
+
+      **The first fix was wrong and nearly shipped.** It used
+      `vOfY(heights.shoulder - 1.5 * hf)`, improved every number in
+      `tools/arms.mjs`, and opened the *Slouched* armscye to **73.6 cm**. `yj`
+      is 34.50 cm in every pose but its *v* is not, because Round Shoulders
+      brings the neck ring down 1.2 cm. **Pin to a ring, not to a height** —
+      `SHOULDER_JOINT_V`, 0.172 of the shoulder-to-neck span, which is where
+      the old formula put it on the default body. Caught only because
+      `tools/poses.mjs` was run as well: a fix verified by the instrument it
+      was designed against is not verified.
+
 - [x] **5. A volume constraint in the solver, with no caller. DONE
       2026-11-29.** Spec §7a step 2, and §7d is what it found. Built in
       `src/sewcloth` — **its own git repository**, since `src/` is ignored

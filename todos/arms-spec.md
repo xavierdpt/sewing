@@ -81,38 +81,29 @@ too"* is therefore **absent, not broken** — there is no code path it could tak
 
 ### 1.4 Two things read from the source that do not fit, and are not changed (rule 10)
 
-- **The arm root ignores the torso's own deformations. Measured 2026-11-29**,
-  `node tools/arms.mjs` (todo item 2). `point()` twists the surface by
-  `rotation` (`body.js:885`) and shifts it by `lateralShift` (`body.js:880`),
-  and `shoulderJoints()` reads neither: the joint sits at `z = 0` and
-  `x = ±(backWidth·1.12/2 − 1.2)` whatever the torso has done. At rest the
-  joint sits **0.13 cm** from the shoulder-ring point at its own height and
-  side, which is the designed offset and is small. Then:
+- **The arm root ignored the torso's own deformations. FIXED 2026-11-29**,
+  `todos/arms-todo.md` item 7, after being measured by item 2. `point()` twists
+  the surface by `rotation` and shifts it by `lateralShift`, and
+  `shoulderJoints()` read neither: the joint sat at `(-18.40, 34.50, 0.00)` in
+  **all eleven poses**, `rotation` 0 -> 20° moved the surface 6.32 cm and the
+  joint 0.00, and in *Slouched* and *Reach across* the joint ended up **outside
+  the body**, by 1.23 cm and 0.03 cm — an arm rooted in air. The cause of the
+  worst case was `posture`, a third field this entry had not named.
 
-  | | joint moved | shoulder surface moved | joint-to-surface |
-  |---|---|---|---|
-  | `rotation` 0 → 20° | **0.00 cm** | 6.32 cm | 0.13 → **6.28 cm** |
-  | pose *Reach across* (`rotation: 9`) | 0.00 cm | — | 0.13 → **2.87 cm** |
-  | pose *Slouched* (`posture: Round Shoulders`) | 0.00 cm | — | 0.13 → **5.12 cm** |
+  The joint is now **taken from the surface**, at the same `(u, v)` the armscye
+  walk starts from, so it carries every field `point()` applies and cannot fall
+  behind again. Measured after:
 
-  The joint's coordinates are `(-18.40, 34.50, 0.00)` in **all eleven poses**.
-  `rotation` costs about **1.6 cm per 5°**, linearly.
+  | | before | after |
+  |---|---|---|
+  | `rotation` 0 → 20°, joint moved | 0.00 cm | **6.32 cm** (surface: 6.35) |
+  | `lateralShift` 0 → 8, worst joint-to-surface | 13.94 cm | **0.93 cm** |
+  | `shoulderDrop` 0 → 8, worst joint-to-surface | 4.25 cm | **1.40 cm** |
+  | *Slouched*, joint-to-surface | 5.12 cm | **0.22 cm** |
+  | poses with the joint outside the body | 2 | **0** |
 
-  Two things the measurement added that reading the source had not. **The worst
-  case in the shipped pose list is *Slouched*, not *Reach across***, and its
-  cause is `posture`, which this entry had not named: *Round Shoulders*
-  displaces the upper torso and the joint stays behind by 5.12 cm. And in both
-  *Slouched* and *Reach across* the joint ends up **outside the body** — 1.23 cm
-  and 0.03 cm beyond the nearest surface — so the arm is not merely misplaced,
-  it is rooted in air.
+  §7e records the one that was nearly shipped instead.
 
-  **One column is not yet a finding.** The `lateralShift` sweep reports the
-  shoulder surface moving 1.09, 4.52, 10.91 and 14.07 cm for shifts of 2, 4, 6
-  and 8 cm — more than the field's own magnitude and not linear, where the field
-  is applied with a `sin(π·y/shoulderHeight)` profile that is near zero at
-  shoulder height. That is the signature of the generator re-solving rather than
-  of a displacement, which is the fault `todos/body-measurements-spec.md` §2
-  documents in another field. It is recorded as a question, not as a result.
 - **`upperArmGirth` bypasses the derived ranges.** Every other girth gets its
   bounds from `measurementRanges()` (`body.js:287`), derived from `SIZE_CHART`.
   `upperArmGirth` is not in the `MEASUREMENTS` table (`main.js:2508`) and not in
@@ -679,6 +670,46 @@ readout is what every later decision would have been made from.
 so. Exporting them and giving a caller the faces of a closed body mesh is the
 wiring, and the wiring is its own step — rule 9's cost is a queue item that
 specified a capability and left out the step that makes something call it.
+
+## 7e. A fix that measured well and was wrong, caught by a second instrument
+
+Worth a section because the first version of item 7 passed the test it was
+built against and broke something else, and the only reason it did not ship is
+that `tools/poses.mjs` was run as well.
+
+**The fix that looked right.** Take the joint from the surface at
+`vOfY(heights.shoulder - 1.5 * hf)` — the same height the old formula used,
+converted to a parameter. Every number in `tools/arms.mjs` improved: the joint
+tracked `rotation` exactly, the *Slouched* gap fell from 5.12 cm to 0.97, and
+nothing sat outside the body.
+
+**What it actually did.** The armscye in *Slouched* went from 41.1 cm to
+**73.6 cm**, which is not an armhole. The probe that explained it:
+
+| pose | `yj` | `vOfY(yj)` | neck ring | joint x |
+|---|---|---|---|---|
+| Rest | 34.50 | 0.7969 | 38.14 | −18.53 |
+| **Slouched** | **34.50** | **0.8279** | **36.92** | **−13.48** |
+
+`yj` is identical. The *v* is not, because Round Shoulders brings the neck ring
+down 1.2 cm, so the same absolute height is a different fraction of a
+compressed stack — and in the sharp shoulder-to-neck taper that is 5 cm of ring
+width. The joint went inboard, the capsule buried itself in the torso, and the
+armscye walk returned everything within a centimetre of it.
+
+**The lesson, which generalises past this fix.** A height is not a position on
+this body: `vOfY` inverts a mapping that every posture changes. Anything that
+wants to sit at a fixed place on the anatomy has to be pinned to a **ring**,
+not to a centimetre. `SHOULDER_JOINT_V` is that — 0.172 of the way from the
+shoulder ring to the neck ring, which is where the height formula put the joint
+on the default body, so the rest pose is preserved and the placement now holds
+as the stack moves.
+
+**And the method lesson.** `tools/arms.mjs` was built for item 2 and it was the
+wrong instrument to judge item 7 by, because it measures the thing the fix was
+aimed at. The armscye — the number a pattern is actually cut against — only
+moved in `tools/poses.mjs`. A fix verified solely by the instrument it was
+designed against is not verified.
 
 ## 8. Done
 

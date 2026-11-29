@@ -401,6 +401,16 @@ const RATIO = {
   lowHip: 1.42, highHip: 1.40, waist: 1.38, underBust: 1.34,
   bust: 1.30, chest: 1.34, shoulder: 1.62, neck: 1.12, neckTop: 1.10,
 };
+/**
+ * Where the shoulder joint sits between the shoulder ring and the neck ring.
+ *
+ * NOT invented: 0.172 is where the previous height-based formula
+ * (`vOfY(heights.shoulder - 1.5 * hf)`) put the joint on the default body, so
+ * this reproduces that placement and then holds it as the stack moves. The
+ * height version did not -- see `shoulderJoints`.
+ */
+const SHOULDER_JOINT_V = 0.172;
+
 /** Rings whose semi-axes come from the legs or a breadth, not from a girth. */
 const ENVELOPE_RINGS = ['crotch', 'shoulder'];
 
@@ -1173,15 +1183,39 @@ export class Body {
     return { positions, normals, indices, uvs: null };
   }
 
-  /** Shoulder joint centres, left and right, in torso coordinates. */
+  /**
+   * Shoulder joint centres, left and right, TAKEN FROM THE SURFACE.
+   *
+   * They used to be computed from the undeformed measurements --
+   * `x = +-(backWidth * 1.12 / 2 - 1.2)`, `z = 0`, with `shoulderDrop`
+   * subtracted by hand -- which meant the arm root could not follow anything
+   * `point()` does to the torso afterwards. Measured before the change
+   * (`node tools/arms.mjs`, todos/arms-todo.md item 2): the joint sat at
+   * (-18.40, 34.50, 0.00) in ALL ELEVEN poses, `rotation` 0 -> 20 degrees moved
+   * the shoulder surface 6.32 cm and the joint 0.00, and in two shipped poses
+   * -- Slouched and Reach across -- the joint ended up OUTSIDE the body, by
+   * 1.23 and 0.03 cm. An arm rooted in air.
+   *
+   * The surface point at the same (u, v) the armscye walk starts from already
+   * carries every one of those fields, so taking the joint from it is both the
+   * smaller change and the one that cannot fall behind again. `shoulderDrop` is
+   * NOT applied here any more: it reaches the joint through `point()`, and
+   * subtracting it a second time would double-count it.
+   */
   shoulderJoints() {
-    const M = this.M;
-    const yj = this.heights.shoulder - 1.5 * this.hf;
-    const half = (M.backWidth * 1.12) / 2;
-    return [-1, 1].map((side) => {
-      const drop = side < 0 ? (M.shoulderDrop || 0) : 0;   // asymmetry
-      return { side, p: [side * (half - 1.2), yj - drop, 0] };
-    });
+    // A FIXED PARAMETRIC POSITION, not a height. The first version of this
+    // took `vOfY(heights.shoulder - 1.5 * hf)`, and that drifts: `yj` is
+    // 34.50 cm in every pose, but the v it maps to is 0.7969 at rest and
+    // 0.8279 slouched, because Round Shoulders brings the neck ring down by
+    // 1.2 cm and the same height is then a different fraction of a compressed
+    // stack. In the sharp shoulder-to-neck taper that moved the joint 5 cm
+    // inboard and opened the armscye from 41 cm to 74 (measured, 2026-11-29).
+    const vS = this.landmarkV('shoulder'), vN = this.landmarkV('neck');
+    const v = vS + SHOULDER_JOINT_V * (vN - vS);
+    // u = 0.25 is the -x side, which is side -1. The armscye walk starts from
+    // exactly this (u, v), so the two cannot disagree about where the arm meets
+    // the torso.
+    return [-1, 1].map((side) => ({ side, p: this.point(side < 0 ? 0.25 : 0.75, v) }));
   }
 
   /** Upper arm as a capsule: centre line plus radius. */
