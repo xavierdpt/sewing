@@ -4,8 +4,13 @@ node_modules/
 sim/logs/
 __pycache__/
 
-# unpacked source of apt dependencies (rule 8)
-src/
+# unpacked source of apt dependencies (rule 8) -- everything EXCEPT this
+# project's own solver, which lives there for historical reasons and is the
+# code the page actually runs (docs/16-solvers.md calls it the product).
+# A directory cannot be re-included once its parent is excluded, hence `src/*`
+# rather than `src/`.
+src/*
+!src/sewcloth/
 
 # build outputs: blend files, profiles, draped meshes
 out/
