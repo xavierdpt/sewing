@@ -6,8 +6,18 @@ import { z } from 'zod';
 import { KtError, MAX_CHILDREN, MAX_CONTENT, MAX_TAGS, MIN_TAGS } from './db.js';
 import { dumpedIds, editClose, editDump, editStart, editStatus } from './edit-session.js';
 
-const id = z.number().int().positive();
-const tags = z.array(z.string()).min(MIN_TAGS).max(MAX_TAGS);
+// FACTORIES, not constants, and that is load-bearing. The MCP SDK describes a
+// tool with `zod-to-json-schema`, which writes a definition the first time it
+// meets a zod object and a `$ref` to it every time after. Reusing ONE `id`
+// instance in two fields of one tool therefore advertised the second as
+// `{"$ref": "#/properties/from_id"}`; a client that does not resolve `$ref`
+// saw a field with no type, sent "14" instead of 14, and this file's own zod
+// -- which does not coerce -- refused it. `kt_add_link` could not be called at
+// all, and five other tools carried the same defect unexercised.
+// A fresh instance per field is written out inline and has nothing to point
+// at. todos/kt-id-schema-spec.md.
+const id = () => z.number().int().positive();
+const tags = () => z.array(z.string()).min(MIN_TAGS).max(MAX_TAGS);
 
 export const ops = {
   list_tags: {
@@ -38,13 +48,13 @@ export const ops = {
   get_node: {
     description: 'Read one node: content, tags, breadcrumb path, children, free child slots, ' +
       'outgoing and incoming links.',
-    input: { id, include_content: z.boolean().default(true) },
+    input: { id: id(), include_content: z.boolean().default(true) },
     run: (kt, a) => kt.getNode(a.id, { includeContent: a.include_content ?? true }),
   },
 
   get_tree: {
     description: 'Outline of the tree (titles, tags, child counts) from a node (default: the root).',
-    input: { root_id: id.optional(), depth: z.number().int().min(0).max(50).optional() },
+    input: { root_id: id().optional(), depth: z.number().int().min(0).max(50).optional() },
     run: (kt, a) => kt.getTree(a.root_id ?? null, a.depth ?? Infinity),
   },
 
@@ -55,11 +65,11 @@ export const ops = {
       `children: split the parent first. Content is at most ${MAX_CONTENT} characters ` +
       '(CONTENT_TOO_LARGE otherwise): keep a summary here and put details in child nodes. Omit parent_id only to create the root of an empty tree.',
     input: {
-      parent_id: id.optional(),
+      parent_id: id().optional(),
       title: z.string().min(1),
       content: z.string().default(''),
-      tags,
-      links: z.array(z.object({ to: id, note: z.string().optional() })).default([])
+      tags: tags(),
+      links: z.array(z.object({ to: id(), note: z.string().optional() })).default([])
         .describe('links to related, non-ancestor nodes'),
     },
     run: (kt, a) => kt.createNode({
@@ -70,7 +80,7 @@ export const ops = {
   update_node: {
     write: true,
     description: 'Change the title, content and/or tags (replaces the whole tag set) of a node.',
-    input: { id, title: z.string().min(1).optional(), content: z.string().optional(), tags: tags.optional() },
+    input: { id: id(), title: z.string().min(1).optional(), content: z.string().optional(), tags: tags().optional() },
     run: (kt, a) => kt.updateNode(a.id, { title: a.title, content: a.content, tags: a.tags }),
   },
 
@@ -80,14 +90,14 @@ export const ops = {
       `nodes, so that it has free child slots again (max ${MAX_CHILDREN} children). Each group ` +
       'gets its own title, summary content and tags. Optionally restate the node itself.',
     input: {
-      id,
+      id: id(),
       groups: z.array(z.object({
         title: z.string().min(1),
         content: z.string().default('').describe('summary of what the group covers'),
-        tags,
-        children: z.array(id).min(1).max(MAX_CHILDREN).describe('ids of current children to move in'),
+        tags: tags(),
+        children: z.array(id()).min(1).max(MAX_CHILDREN).describe('ids of current children to move in'),
       })).min(1),
-      parent: z.object({ title: z.string().optional(), content: z.string().optional(), tags: tags.optional() })
+      parent: z.object({ title: z.string().optional(), content: z.string().optional(), tags: tags().optional() })
         .optional().describe('optional new title/content/tags for the split node'),
     },
     run: (kt, a) => kt.splitNode(a.id, a.groups, a.parent ?? null),
@@ -96,28 +106,28 @@ export const ops = {
   move_node: {
     write: true,
     description: 'Move a node (with its subtree) under another parent that has a free slot.',
-    input: { id, new_parent_id: id },
+    input: { id: id(), new_parent_id: id() },
     run: (kt, a) => kt.moveNode(a.id, a.new_parent_id),
   },
 
   add_link: {
     write: true,
     description: 'Link a node to a related node that is not one of its ancestors.',
-    input: { from_id: id, to_id: id, note: z.string().default('') },
+    input: { from_id: id(), to_id: id(), note: z.string().default('') },
     run: (kt, a) => kt.addLink(a.from_id, a.to_id, a.note ?? ''),
   },
 
   remove_link: {
     write: true,
     description: 'Remove a link.',
-    input: { from_id: id, to_id: id },
+    input: { from_id: id(), to_id: id() },
     run: (kt, a) => kt.removeLink(a.from_id, a.to_id),
   },
 
   delete_node: {
     write: true,
     description: 'Delete a leaf node (and its links).',
-    input: { id },
+    input: { id: id() },
     run: (kt, a) => kt.deleteNode(a.id),
   },
 
@@ -132,8 +142,8 @@ export const ops = {
       'its parent (to dissolve a hub). Refused while the node is dumped in an open editing session. ' +
       'Use dry_run first to see what would happen.',
     input: {
-      id: id.describe('the node to retire'),
-      into: id.describe('the node that took over its content'),
+      id: id().describe('the node to retire'),
+      into: id().describe('the node that took over its content'),
       dry_run: z.boolean().default(false).describe('report what would happen, change nothing'),
     },
     run: (kt, a) => {
@@ -152,10 +162,10 @@ export const ops = {
       'becomes X->to. ids limits it to those X. Use it after moving a section by hand from one node to ' +
       'another in an editing session. Invalid or existing links are skipped and listed.',
     input: {
-      from: id,
-      to: id,
+      from: id(),
+      to: id(),
       direction: z.enum(['out', 'in']).default('out'),
-      ids: z.array(id).optional().describe('only the links with these nodes (default: all)'),
+      ids: z.array(id()).optional().describe('only the links with these nodes (default: all)'),
       move: z.boolean().default(false).describe('also remove the original links that were copied'),
       dry_run: z.boolean().default(false).describe('report what would happen, change nothing'),
     },
@@ -194,7 +204,7 @@ export const ops = {
     write: true,
     description: 'Write the content of nodes to <edit folder>/<id>.md (raw content, nothing else) so ' +
       'they can be edited with file tools. Needs an open session; never overwrites a file already modified.',
-    input: { ids: z.array(id).min(1).describe('node ids to dump') },
+    input: { ids: z.array(id()).min(1).describe('node ids to dump') },
     run: (kt, a) => editDump(kt, a.ids),
   },
 

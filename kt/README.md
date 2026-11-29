@@ -92,6 +92,14 @@ Environment variables: `KT_DB` (database file), `KT_EDIT_DIR` (editing-session f
   changes the database); it then appears as an MCP tool and a `kt` command, and, if it is a read
   operation, an HTTP endpoint. Document it in the MCP tool table of `CLAUDE.md`. A new read tool
   can be added to the allow list in `.claude/settings.json`.
+- **Never use one zod instance for two fields of the same input.** `id` and `tags` are
+  factories — write `id()`, `tags()` — because the MCP SDK describes a tool with
+  `zod-to-json-schema`, which emits a definition the first time it meets an object and a
+  `$ref` to it after that. A client that does not resolve `$ref` sees the second field as
+  untyped, sends `"14"` for `14`, and the server's zod refuses it: the tool cannot be called
+  at all. It cost `kt_add_link` exactly that, and five more tools carried it unexercised.
+  Check with `tools/list` over stdio, not by reading the source: the advertised schema must
+  contain no `$ref`.
 - Limits (`MAX_CHILDREN`, `MIN_TAGS`, `MAX_TAGS`, `MAX_CONTENT`) live in `server/limits.js`, shared
   by the server and the UI. Changing `MAX_CONTENT` is enough: on open, `KnowledgeTree` rewrites the
   `CHECK` on `nodes.content` of an existing database (refused if a node would exceed a lower limit).
