@@ -1,0 +1,384 @@
+# Shoulders, arms and forearms — SPEC
+
+Paired with [arms-todo.md](arms-todo.md), which is its queue (rule 11). This
+document holds the requirements and the resolved questions; the todo holds the
+work they imply.
+
+## 0. The premise
+
+**From the user, 2026-11-29:**
+
+> *"The next step is to better support shoulders, arms and forearms. Currently,
+> there are some cylinders that simulate arms, but we want to have an actual
+> body mesh and better movements. For example, when moving the arms up, the
+> shoulders move too. Also the diameter of the forearms it's smaller towards the
+> hand, and the total length around the elbow is longer when the arm is bent.
+> And shoulders can move up or down. That's a significant change, but generating
+> mesh of human bodies exist in any 3D games, so that's common knowledge. We
+> will follow the todo process. Start by documentating the current state of the
+> application, the target, current parameters, missing parameters, and search
+> online for references that can be used for this topic. Also search if any
+> ubuntu packages, or blender models or libraries, or unity content exist that
+> can be used to help us with that task."*
+
+So this pair is about **the upper limb as a body part rather than as a
+collider**. §1 is what exists, §2 what is being asked for, §3 the parameters the
+form has today, §4 the ones it does not, §5–§6 the outside material, §7 the
+questions only the user can settle.
+
+This supersedes the closing line of `docs/10-body.md` §6, which named *trimming
+the gores against the armscye loop* as the next piece of work on arms. That
+remains work, and it is now downstream of this pair rather than ahead of it: an
+armhole trimmed against a one-capsule arm would have to be re-cut the moment the
+arm gains an elbow.
+
+## 1. The current state
+
+### 1.1 The torso is a surface; the limbs are not
+
+`app/js/body.js` builds **one** analytic surface, `point(u, v)`: a stack of
+superellipse rings from knee to neck, each bisected to its tape measurement and
+lofted with a monotone cubic. Everything downstream depends on that being a
+clean `(u, v)` tube — the drafting path, the armscye walk, the collider's
+`closestPoint`, the 110×80 `mesh()`.
+
+The arms and the legs are **not part of it**. They are analytic capsules, added
+alongside, and the file says why in a comment at `app/js/body.js:993`: *"A full
+skinned rig would buy animation this project has no use for; what it needs from
+arms is an armhole and the ability to raise them and see what binds."*
+`docs/10-body.md` §6 states the same position. **That is the position the user
+is now revising**, and it is recorded here so the revision is a decision and not
+an accident (rule 10).
+
+### 1.2 What an arm is today, exactly
+
+| | |
+|---|---|
+| shoulder joint | `shoulderJoints()`, `body.js:1177`. `y = heights.shoulder − 1.5·hf`, `x = ±(backWidth·1.12/2 − 1.2)`, `z = 0`. On the left side (`side < 0`) `shoulderDrop` is subtracted. |
+| the arm | `armSegments()`, `body.js:1188`. **One capsule per side.** Radius `upperArmGirth / 2π` — 4.46 cm at the default 28 cm. Length **`0.19 · height`** — 31.9 cm on a 168 cm body. |
+| its direction | from two angles only: `armRaise` (abduction, out from the side) and `armForward` (flexion, forward of the coronal plane). `d = [side·sin(raise)·cos(fwd), −cos(raise), sin(fwd)]`. |
+| the mesh | `armMesh()`, `body.js:1260`: shaft plus two hemispherical caps, 20 radial × 14 along, **630 vertices for the pair** (measured on the page, tree node 13). |
+| collision | `closestArm()` → `closestOnOffset()`, gated by `includeArms`. `app/js/cloth.js:563` picks it up as `hasLimbs`; `app/js/sdf.js:283` folds it into the signed field as a capsule union. |
+| the armhole | `armscye(side)`, `body.js:1230`: 220 directions marched out from the joint's `(u, v)` by bisection, keeping the torso points within `margin = 1.0` cm of the capsule. **Found, not drawn.** |
+
+So there is **no elbow, no forearm, no wrist, no hand, no taper, and no rotation
+of the arm about its own axis.** The one capsule is an upper arm: at 59 cm the
+French `longueur du bras` is nearly twice its 31.9 cm.
+
+### 1.3 What the shoulder is today
+
+The shoulder is **ring geometry, not a joint**. `H.shoulder = H.neck −
+shoulderDropCm` (`body.js:537`) where `shoulderDropCm` is the `shoulderSlope`
+category — four named drops, 3.0 / 4.4 / 5.8 / 7.2 cm (`SHOULDER_SLOPE`,
+`body.js:51`) — and the ring's half-width is `backWidth · 1.12 / 2`, its
+half-depth `0.95` of the chest ring's.
+
+**Nothing about the torso surface responds to the arm.** `armRaise` moves the
+capsule and leaves the ring stack untouched, by construction: the ring heights
+are solved in `build()` from the tape measurements, and the pose angles are read
+only in `armSegments()`. The user's *"when moving the arms up, the shoulders move
+too"* is therefore **absent, not broken** — there is no code path it could take.
+
+### 1.4 Two things read from the source that do not fit, and are not changed (rule 10)
+
+- **The arm root ignores the torso's own deformations.** `point()` twists the
+  surface by `rotation` (`body.js:885`) and shifts it by `lateralShift`
+  (`body.js:880`), and `shoulderJoints()` reads neither: the joint sits at
+  `z = 0` and `x = ±(backWidth·1.12/2 − 1.2)` whatever the torso has done. The
+  pose *Reach across* sets `rotation: 9` (`body.js:68`), so in that pose the
+  shoulder surface turns and the arm root does not follow it. Read from the
+  source, 2026-11-29; **not measured** — no instrument reports the gap between
+  the joint centre and the surface under it, and that is the todo's first
+  measurement, not a claim made here.
+- **`upperArmGirth` bypasses the derived ranges.** Every other girth gets its
+  bounds from `measurementRanges()` (`body.js:287`), derived from `SIZE_CHART`.
+  `upperArmGirth` is not in the `MEASUREMENTS` table (`main.js:2508`) and not in
+  `SIZE_CHART.keys`; it lives in the arms dialog with a **hand-written `15, 60`**
+  (`main.js:2619`) — the exact kind of invented bound that
+  `todos/body-measurements-spec.md` §3 removed everywhere else. Every arm
+  measurement added by this work would inherit that fault if it is added in the
+  same place.
+
+### 1.5 What the arms are measured by today
+
+`node tools/poses.mjs`, re-run 2026-11-29 — eleven poses, and the only
+instrument that reports on arms. The run is in `docs/10-body.md` §6, corrected
+in the same turn as this document was written (rule 10: it carried a stale
+six-row table). Its three readings: the armscye opens **41.1 → 54.7 cm** across
+the poses, 10–18 garment vertices sit **up to 4.4 cm** inside the arm, and the
+gores survive every pose on the torso alone except *Slouched*.
+
+**No instrument answers any of the questions this pair opens.** There is nothing
+that reports elbow girth, forearm taper, the path length over the outside of a
+bent elbow, or shoulder travel against arm raise. Rule 3: those are tools in
+`tools/`, proposed in the todo, not scripts.
+
+## 2. The target
+
+Five requirements, in the user's order, each with the test that would settle it.
+
+| | requirement | settled by |
+|---|---|---|
+| **T1** | **An actual body mesh for the upper limb**, not a pair of cylinders. | the arm is one surface with the torso, or at least a skinned mesh whose silhouette is continuous at the shoulder; the armscye walk still returns a closed loop |
+| **T2** | **Raising the arm moves the shoulder.** | shoulder landmark height as a function of `armRaise`, reported by an instrument; the clavicle/scapula end of the torso rises with the humerus |
+| **T3** | **The forearm tapers** — smaller towards the hand. | a girth read off the mesh at the wrist equals the wrist measurement, and the profile between elbow and wrist is monotone |
+| **T4** | **A bent elbow is longer around the outside.** | the surface path over the olecranon, measured at full extension and at flexion, grows; elbow girth grows with flexion |
+| **T5** | **Shoulders can be raised and lowered** (shrug) as their own control, independent of the arm. | a `shoulderRaise` angle or length moves the shoulder ring and the joint together, and the armscye responds |
+
+Two constraints the project already imposes on any answer, and which no
+borrowed body model satisfies for free:
+
+- **The body must stay measurement-driven.** Tree node *The body is generated
+  from measurements* records why: the project's premise is that standard sizes
+  do not fit, and the asymmetry fields (`shoulderDrop`, `lateralShift`,
+  `bustAsym`, `rotation`) are knobs no scan-driven or learned body offers. A
+  limb that cannot be driven from a tape measurement cannot be used here.
+- **The body must stay annotated.** The same node makes the distinction that
+  decides this work: downstream needs a *surface function* (`point`, `normal`,
+  `closestPoint`, `girthAt`, `mesh`) **and** *landmarks* (`landmarkV`, `band`,
+  `measure`). Any triangle soup answers the first. **Nothing unannotated can be
+  drafted on**, and it fails in the drafting path, not in the solver. An
+  imported arm mesh needs a wrist `v`, an elbow `v` and an armscye seam before
+  it is worth anything.
+
+## 3. The parameters that exist today
+
+Everything the form offers that touches shoulders or arms. The whole measurement
+set is `docs/10-body.md` §1.
+
+| key | default | range, and where it comes from | what it does |
+|---|---|---|---|
+| `backWidth` | 35 cm | `SIZE_CHART`, derived | sets the shoulder ring's half-width (`×1.12/2`) **and** the joint's `x` |
+| `shoulderSlope` | `Normal` | four categories: 3.0 / 4.4 / 5.8 / 7.2 cm | drop from the neck base to the shoulder point; sets the shoulder ring's height |
+| `upperArmGirth` | 28 cm | **hand-written 15–60** (§1.4) | capsule radius, so it is the armscye's size |
+| `armRaise` | 10° | 0–110 | abduction |
+| `armForward` | 5° | −40–80 | flexion |
+| `shoulderDrop` | 0 cm | 0–8 | asymmetry: left shoulder lower, applied to the surface *and* to the left joint |
+| `rotation` | 0° | −20–20 | asymmetry: shoulder girdle twisted. Applied to the surface only (§1.4) |
+| `height` | 168 cm | 120–215 | the arm's length is `0.19 · height`, and `hf` scales the joint |
+| `pose` | `Rest (standing)` | 11 named `POSES` | sets the five limb angles and sometimes `posture` and `rotation` |
+
+Display and collision switches, in the arms dialog: `showArms`, `showArmscye`,
+`armsCollide` → `includeArms`, plus the three leg equivalents.
+
+**Derived, not asked:** shoulder length (M14) is whatever `backWidth × 1.12 / 2`
+and the `shoulderSlope` drop leave between the neck ring and the shoulder point
+— it can be read back off the surface but not set. Tree node *Arm and shoulder:
+M14–M18* holds that reading.
+
+## 4. The parameters that are missing
+
+### 4.1 Measurements the project already knows it wants
+
+From `mesures.txt` and the tree's M14–M18 node. Four of the five arm
+measurements on the user's own sheet have nowhere to go:
+
+| id | French | English | needs |
+|---|---|---|---|
+| M14 | Longueur d'épaule | shoulder length | a shoulder point that is **set** rather than derived |
+| M15 | Longueur du bras | arm length, shoulder to wrist, **arm bent** | a jointed arm; the forearm then falls out by subtraction |
+| M16 | Hauteur du bras au coude | shoulder to elbow | the thing that replaces `0.19 · height` |
+| M18 | Tour du poignet | wrist girth | a taper, which a constant-radius capsule cannot express |
+
+The sheet also carries two the project has never recorded, and both are needed
+here: **`longueur du dessous de bras`** (armpit to wrist, along the underarm —
+the underarm seam's length, and the second of the two lengths a sleeve needs)
+and **`circonférence du coude`** (elbow girth, taken **bent**). Neither is in
+`mesures.txt`.
+
+### 4.2 Measurements the targets imply that are on no sheet
+
+- **`forearmGirth`** — fullest part of the forearm. ANSUR II defines it with the
+  elbow flexed 90° and the fist clenched, which is a different number from a
+  relaxed forearm; whichever is adopted has to be written into the form's hint.
+- **`armholeDepth` / scye depth** — Seamly2D asks for it, and it is the
+  drafting-side partner of the armscye the body currently *finds*. Open
+  question (§7) whether this body should ask for it or keep deriving it.
+- **`handGirth`** — only if the arm is to reach past the wrist. A sleeve does
+  not need it; a glove does.
+
+### 4.3 Degrees of freedom, not measurements
+
+| name | what it is | why the target needs it |
+|---|---|---|
+| `elbowFlex` | 0–145°, the second joint | **T4**, and M15/M16 mean nothing without it |
+| `shoulderRaise` | shrug: elevation and depression of the girdle | **T5** |
+| `armTwist` | internal/external rotation of the humerus about its own axis | a sleeve twists; `Reach across` is partly this, and today it is faked with torso `rotation` |
+| `forearmPronation` | rotation of the forearm about its own axis | palm up or down changes the forearm's cross-section; needed only if the arm is drafted past the elbow |
+| `scapularRatio` | how much of a raise the girdle contributes | **T2**. The clinical figure is the scapulohumeral rhythm, ≈2:1 (§5) |
+| `elbowSlack` | how much the outside of the elbow lengthens with flexion | **T4**'s material parameter, if it is modelled rather than measured |
+
+### 4.4 What is missing that is not a parameter at all
+
+Worth stating plainly, because it is the bulk of the work and no amount of new
+form rows supplies it:
+
+1. **A representation.** `(u, v)` tube + capsules cannot express a branching
+   body; §7 question 1 is the choice.
+2. **Landmarks on the limb.** `landmarkV` knows torso rings. An arm needs
+   armscye, elbow and wrist as named locations, or nothing can be drafted on it
+   (§2's second constraint).
+3. **A re-measure for the new numbers.** `Body.measure()` re-measures the torso
+   with a virtual tape and the gate checks it to 0.047 cm. Every arm measurement
+   added must join it, or it is unverified by construction.
+4. **A sleeve.** `grep -rn sleeve app/ tools/ test/` finds nothing outside
+   `docs/`. The armhole is still not cut out of the gores
+   (`docs/09-pattern.md:187`).
+
+## 5. References found online
+
+Searched 2026-11-29. **None of this is in the knowledge tree and none of it
+belongs there** — rule 0: the web is not a source for a node. It is recorded
+here, where a document may cite outside material, and each entry says what it
+would be used for.
+
+### 5.1 Parametric body models
+
+| source | what it is | use here |
+|---|---|---|
+| [MakeHuman / MPFB2](https://github.com/makehumancommunity/mpfb2) ([Blender extension](https://extensions.blender.org/add-ons/mpfb/)) | open-source human generator; parametric targets over a base mesh | **the strongest candidate.** Code GPLv3, but **all core assets — base mesh, targets, proxies, poses — are [CC0](https://static.makehumancommunity.org/mpfb/faq/is_it_really_free.html)**, explicitly including [building a character generator of your own](https://static.makehumancommunity.org/mpfb/faq/build_other_chargen.html) under any licence. So the *mesh and the morph targets are usable as data* without taking on GPL. |
+| [SMPL / SMPL-X / SUPR](https://smpl-x.is.tue.mpg.de/) ([licence](https://smpl-x.is.tue.mpg.de/bodylicense.html)), [smplx](https://github.com/vchoutas/smplx) | the dominant research lineage: a PCA shape space learned over scans, with pose blend shapes | the **method** is the reference (tree node *Sweeping the body generator* already records why: in a learned space, implausible combinations cannot be expressed). The **model files are academic / non-commercial**, which is a real constraint on shipping them. |
+| [GarmentCode](https://github.com/maria-korosteleva/GarmentCode) ([paper](https://arxiv.org/html/2306.03642)) | programming parametric sewing patterns; sleeves as components, armhole matched to the bodice by projection, a cubic-Bézier fit that matches tangents while preserving curve length | the closest published work to this project's sleeve problem. Note it builds on the **SMPL** average body, i.e. it took the imported-body route this project rejected. |
+| [UMA — Unity Multipurpose Avatar](https://github.com/umasteeringgroup/UMA) | MIT-licensed runtime avatar framework: slots, overlays, DNA driving bone poses and blendshapes | the Unity content the user asked about. MIT, so usable, but it is a *Unity runtime* architecture; what transfers is the DNA-over-base-mesh pattern, not code. |
+
+### 5.2 How games actually deform a limb — T1, T3, T4
+
+- **Linear blend skinning and its failures.** LBS collapses volume at a twist
+  (the *candy-wrapper*) and narrows a bend (*macaroni elbow*); **dual quaternion
+  skinning** fixes both and introduces a spherical **bulge** at large bends
+  instead. [Bulging-free dual quaternion skinning](https://onlinelibrary.wiley.com/doi/abs/10.1002/cav.1604)
+  (Kim & Han, 2014) and [Spring Rigs for Skinning](https://www.cs.ucdavis.edu/~neff/papers/mig19-springs.pdf)
+  (Toothman & Neff, MIG 2019) are the two to read: the first is the standard
+  correction, the second the position-based alternative.
+- This is directly **T4**: a bent elbow being longer round the outside is
+  exactly the deformation LBS gets wrong and DQS overshoots. Whatever this
+  project adopts, the artefact names above are what to look for in the first
+  render.
+
+### 5.3 How much the shoulder moves — T2 and T5
+
+- **Scapulohumeral rhythm.** Classically **2:1** — the humerus moves 2° for
+  every 1° of scapular upward rotation, so ~180° of elevation is ~120°
+  glenohumeral and ~60° scapular. Measured ratios differ by plane: **2.1:1 in
+  abduction, 2.4:1 in flexion, 2.2:1 in the scapular plane**, and the rhythm is
+  non-linear and load-dependent.
+  [orthofixar](https://orthofixar.com/special-test/scapulohumeral-rhythm/),
+  [Hand Therapy Academy](https://www.handtherapyacademy.com/treatments/increasing-shoulder-range-of-motion-by-improving-scapulohumeral-rhythm/).
+- That gives **T2 a defensible default**: the shoulder contributes about a third
+  of a raise. It also says the coupling should be a *parameter with a cited
+  default*, not a constant.
+
+### 5.4 How much the skin stretches — T4's magnitude
+
+- [A comparison of human skin strain fields of the elbow joint](https://web.mit.edu/aeroastro/www/people/dnewman/pdf2/comparison_2015.pdf)
+  (MIT, mechanical counter-pressure suit work): from 180° extension to 90°
+  flexion, principal strains run **−41 % anterior (compression) to +44 %
+  posterior (tension)**; **lines of non-extension stay within 6 %** while lines
+  along the principal directions change 17 %.
+- Skin-strain surveys give **21 % horizontal / 41 % vertical at the elbow**
+  during stand-to-sit (men), and **over 60 % at the knee** in flexion.
+- So **T4's "longer when bent" is about +40 % over the olecranon**, not a few
+  per cent. The *lines of non-extension* idea is the one worth stealing: it is
+  where a seam can be put without fighting the body.
+
+### 5.5 Anthropometry, so the new measurements have real bounds
+
+- **[ANSUR II](https://github.com/senihberkay/US-Army-ANSUR-II)** — 6,068 US
+  soldiers, 93 dimensions, public; definitions in the
+  [ADAS dimension manual](https://mreed.umtri.umich.edu/mreed/downloads/anthro/ansur/ADAS-Dimension_Definitions.pdf).
+  It defines exactly the three circumferences §4 needs: **forearm** (elbow
+  flexed 90°, fist clenched), **wrist** (over the stylion), **elbow** (over the
+  olecranon-centre). 3D scans are not public; the tabular data is.
+  **This is the honest source for the bounds and the couplings of every arm
+  measurement added**, and it is the arm's equivalent of what `SIZE_CHART` is
+  for the torso.
+- **[FreeSewing](https://freesewing.dev/reference/measurements/)** — the
+  garment-side vocabulary: `biceps`, `wrist`, `shoulderToElbow`,
+  `shoulderToWrist`, `shoulderSlope`, `waistToArmpit`. Already the tree's source
+  for M16's English name.
+- **Sleeve ease in drafting practice**: elbow ease is graded off bicep ease —
+  2″ at the bicep → 1¼″ at the elbow, 3″ → 1¾″, 4″ → 2″; a two-piece sleeve
+  builds the bend into the seams with extra length outside the elbow and
+  suppression inside.
+  [Minerva](https://minervapatterns.com/blog/drafting-a-two-piece-tailored-sleeve),
+  [Threads](https://www.threadsmagazine.com/2008/08/19/create-a-custom-sleeve-pattern).
+
+## 6. What is installable or usable on this machine
+
+Checked 2026-11-29 with `apt-cache policy`, not guessed (rule 8's habit).
+`docs/08-local-toolchain.md` is the standing record of this machine.
+
+| | state |
+|---|---|
+| `blender` | **installed, 4.0.2+dfsg-1ubuntu8** |
+| `makehuman`, `mb-lab`, `manuelbastioni` | **not packaged**, at any version |
+| `python3-trimesh`, `python3-open3d`, `python3-smplx` | **not packaged** (`python3-open3d` is known to apt with no candidate) |
+| `apt-cache search 'human|avatar|anatomy|skeleton|rig'` | nothing relevant — the hits are icon themes, ham-radio rig control and `gccbrig` |
+
+So there is **no distribution package for a human body model**, which is the
+same answer `docs/08-local-toolchain.md` §2 recorded when it searched the
+archive for a torso mesh and found the Atlas robot's STLs and the Stanford
+bunny. Three consequences:
+
+- **MPFB2 needs Blender ≥ 4.2.0** and this machine's apt Blender is **4.0.2**,
+  so the add-on cannot be installed against it. Its **assets are CC0 files**
+  and need no add-on to read — which is the route that survives the version gap.
+- The **MHCLO format is worth reading whatever is decided**: a MakeHuman garment
+  is an `.obj` plus an `.mhclo` that binds each garment vertex to **three base-mesh
+  vertices with weights and an offset** — a barycentric binding, i.e. the same
+  problem this project solves with `closestOnOffset`, solved by someone else and
+  [documented](https://github.com/makehumancommunity/mpfb2/blob/master/docs/entities/clothes/mhclo.md).
+  Targets are plain per-vertex XYZ shifts at 100 %, stored in Blender as shape
+  keys.
+- **Blender itself is already the project's oracle** (`docs/16-solvers.md` §3b).
+  It ships no human mesh, but `apt-get source blender` is readable (rule 8), and
+  the side-car is already a working path for anything that needs Blender's own
+  deformation.
+
+## 7. Open questions — for the user, not for the writer
+
+Rule 0: these are not to be settled by picking one. Each changes what gets built.
+
+1. **How is the limb represented?** The four candidates, in increasing cost:
+   (a) **more capsules** — upper arm + tapered forearm, two angles plus
+   `elbowFlex`; keeps every existing code path, cannot do T1's continuous
+   silhouette or T4's stretch; (b) **a swept surface** with its own `(s, θ)`
+   parametrisation, annotated with elbow and wrist, stitched to the torso at the
+   armscye; (c) **a skinned mesh** generated from the measurements — the games
+   answer, and what T1 literally asks for; (d) **an imported CC0 base mesh**
+   fitted to the measurements, which is the MakeHuman route and which the
+   project's premise (§2) argues against.
+2. **Does the torso surface change when the arm moves, or only the arm?**
+   T2 can be had cheaply — move the joint and the shoulder *ring* with
+   `armRaise` — or properly, by deforming the surface near the armscye. The
+   first keeps `(u, v)` intact. The second is what a photograph of a raised
+   shoulder looks like.
+3. **Is the elbow's extra length modelled or measured?** `circonférence du
+   coude` taken bent is a tape measurement a person can give. +40 % posterior
+   skin strain (§5.4) is a model. The first is in this project's idiom; the
+   second is what makes the arm respond to `elbowFlex`.
+4. **How many poses, and is `elbowFlex` in them?** The eleven `POSES` set no
+   elbow angle. Adding one means every pose row grows a field and
+   `tools/poses.mjs`'s table changes shape.
+5. **Does the arm stop at the wrist?** M18 and `handGirth` differ by whether
+   anything is ever drafted over a hand.
+6. **Where do the new rows go?** The arms dialog has the hand-written range
+   (§1.4); the measurements dialog has the derived ones and the unit conversion.
+   Putting arm girths in the second means teaching `measurementRanges()` about
+   ANSUR II, which is the right answer and is more work than it looks.
+7. **Is `includeArms` default-on still right?** `docs/10-body.md` §6 records
+   that draping with arm collision on is *meaningless* until the gores are
+   trimmed against the armscye, and `params.armsCollide` is `true`
+   (`main.js:148`). A better arm makes that worse, not better, until the
+   armhole exists.
+
+## 8. Done
+
+Nothing yet beyond the documentation this section's own pair opened with. Items
+are marked here as the todo closes them.
+
+- **arms-todo item 1 — this document, 2026-11-29.** The current state, the
+  target, the parameters, the gaps and the outside material. `docs/10-body.md`
+  §6's pose table was corrected in the same turn (rule 10), and the tree gained
+  *What a better arm would have to keep* under *The body is generated from
+  measurements*.

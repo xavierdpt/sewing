@@ -263,22 +263,33 @@ positions a garment has to survive, not an animation system:
 ```
 pose                 armscye  cloth in the arm   fit on the torso alone
                         (cm)   verts   deepest   median gap  tension  verdict
-Rest (arms down)        39.9      14      3.61         0.99     0.31  good fit
-Arms forward            42.0      12      3.39         0.99     0.31  good fit
-Reach across            54.3      10      3.22         0.95     0.26  good fit
-Arms raised             39.0      12      4.08         0.99     0.31  good fit
-Arms overhead           39.0      12      4.16         0.99     0.31  good fit
-Slouched                39.8      12      3.69         0.99     0.39  tight
+Rest (standing)         47.5      18      3.75         1.00     0.17  good fit
+Arms forward            51.0      12      3.41         1.00     0.17  good fit
+Reach across            54.7      13      3.58         0.96     0.15  good fit
+Arms raised             42.5      10      4.16         1.00     0.17  good fit
+Arms overhead           42.5      10      4.41         1.00     0.17  good fit
+Slouched                41.1      14      3.67         0.93     0.53  TOO SMALL - straining badly
+Walking stride          47.4      18      3.67         1.00     0.17  good fit
+Long stride             47.7      18      3.54         1.00     0.17  good fit
+Climbing stairs         47.5      18      3.61         1.00     0.17  good fit
+Sitting                 50.6      16      3.41         1.00     0.17  good fit
+Legs apart              46.4      18      3.85         1.00     0.17  good fit
 ```
 
-`node tools/poses.mjs`. Read it as three findings:
+`node tools/poses.mjs`, re-run 2026-11-29. The table above is that run; the one this
+document carried until then was a six-row run from before the measurement work of
+2026-11-28, under the pose's old name *Rest (arms down)*, and every figure in it had
+moved. Read it as three findings:
 
-- **The armscye opens from 40 cm to 54 cm when you reach across.** That 14 cm is the
+- **The armscye opens from 41 cm to 55 cm across the eleven poses.** That 14 cm is the
   range of motion a sleeve head and an armhole have to absorb, and it is measured here
-  rather than taken on faith.
-- **The gores survive every posture on the torso alone** (0.26–0.39 % tension). Only
-  *Slouched* reads tight, which is right: round shoulders stretch the back.
-- **10–14 garment vertices sit inside the arm, up to 4.2 cm deep.** That is the armhole
+  rather than taken on faith. It is narrowest *Slouched* and widest *Reach across*;
+  raising the arm narrows it, because the capsule swings up out of the torso.
+- **The gores survive every posture on the torso alone** (0.15–0.17 % tension) except
+  *Slouched*, which now reads **straining badly** rather than merely tight — round
+  shoulders stretch the back, and the verdict crossed its threshold when the generator
+  stopped carrying state between builds.
+- **10–18 garment vertices sit inside the arm, up to 4.4 cm deep.** That is the armhole
   the pattern still does not have — deepest with the arm overhead, so the hole has to be
   cut for the worst pose, not the resting one.
 
@@ -324,6 +335,18 @@ That last line is the honest limit of the current state. Draping with arm collis
 switched on is meaningless until the gores are trimmed against the armscye: the cloth
 has nowhere to go, gets pinned between torso and limb, and every pose reports a
 disaster. So `tools/poses.mjs` drapes against the torso alone and uses the arms only for
-what they can honestly answer. **Trimming the gores against the armscye loop is the next
-piece of work**, and it is a 2D boolean against the panel outlines (`python3-shapely`,
-or the same offsetting code already in `panels.js`).
+what they can honestly answer. **Trimming the gores against the armscye loop** is a 2D
+boolean against the panel outlines (`python3-shapely`, or the same offsetting code
+already in `panels.js`), and it was named here as the next piece of work until
+2026-11-29.
+
+It is now downstream of a larger one. On that day the user asked for shoulders, arms and
+forearms as a real body mesh with real movement — the shoulder rising with the arm, the
+forearm tapering to the wrist, the elbow longer round the outside when bent, and the
+shoulders able to shrug — which revises the position stated at the top of this section:
+*what the project needs from arms is an armhole and the ability to move*, with the arms as
+jointed capsules, was the answer to a narrower question. The requirements, the parameters
+the form has and the ones it lacks, and the outside references are
+[arms-spec.md](../todos/arms-spec.md) with its queue
+[arms-todo.md](../todos/arms-todo.md). An armhole trimmed against a one-capsule arm would
+have to be re-cut the moment the arm gains an elbow, which is why the order changed.

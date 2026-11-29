@@ -1,0 +1,82 @@
+# Shoulders, arms and forearms — TODO
+
+The working queue for its spec, [arms-spec.md](arms-spec.md). The two are a
+pair in `todos/` (rule 11): the spec holds the requirements and the resolved
+questions, this document holds the work they imply.
+
+**How this document is maintained.** The cycle is: read the spec, pick the next
+item from it, add it **on top** here with an identifier, do it, mark it done
+here, and reference it from the spec. Then read the spec again. An identifier is
+never reused or renumbered once given, because code comments and the spec cite
+it (`todos/arms-todo.md item 1`). Work that is not this spec's gets its own new
+spec + todo pair, not an item here.
+
+---
+
+## Open
+
+**Opened 2026-11-29**, from the user: shoulders, arms and forearms need to be a
+real body mesh with real movement — the shoulder rising with the arm, the
+forearm tapering to the wrist, the elbow growing longer round the outside when
+bent, and the shoulders able to shrug. The spec's §1 is what exists, §2 the five
+targets, §4 the missing parameters and §7 the seven questions only the user can
+settle.
+
+- [x] **1. Document the current state, the target, the parameters and the
+      outside material. DONE 2026-11-29.** The spec, `todos/arms-spec.md`, in
+      full: §1 the one-capsule arm and the ring-geometry shoulder as they stand,
+      §2 the five targets T1–T5 each with the test that would settle it, §3 the
+      nine parameters that exist, §4 the measurements and degrees of freedom
+      that do not, §5 the online references, §6 what is installable here, §7 the
+      open questions.
+
+      Four things came out of it that were not in the question:
+
+      - **`tools/poses.mjs` disagreed with `docs/10-body.md` §6.** The document
+        carried a six-row table from before the measurement work of 2026-11-28,
+        under the pose's old name *Rest (arms down)*, and every figure had
+        moved: the armscye range is **41.1–54.7 cm**, not 39.0–54.3, and
+        *Slouched* now reads **TOO SMALL — straining badly**, not *tight*.
+        Corrected in the same turn with the fresh eleven-row run (rule 10).
+      - **The arm root ignores the torso's own deformations** — `point()` applies
+        `rotation` and `lateralShift`, `shoulderJoints()` reads neither, and the
+        pose *Reach across* sets `rotation: 9`. Identified, not changed
+        (rule 10); spec §1.4. **Read from the source, not measured** — item 2.
+      - **`upperArmGirth` bypasses `measurementRanges()`** and carries a
+        hand-written `15, 60` in the arms dialog: the exact fault
+        `todos/body-measurements-spec.md` §3 removed from every other girth.
+        Identified, not changed; spec §1.4 and §7 question 6.
+      - **MakeHuman's core assets are CC0**, base mesh and morph targets
+        included, with building a generator of one's own named as permitted.
+        That is the one outside body model whose licence does not constrain this
+        project, and the MHCLO format is a barycentric garment binding worth
+        reading whatever is decided. Spec §5.1, §6.
+
+      **No code changed**, so the gate was not re-run: the files touched are
+      `todos/arms-spec.md`, `todos/arms-todo.md` and `docs/10-body.md` §6.
+      Committed on `master` (rule 14).
+
+      The tree gained one node: **Triangulated Garment System → Body, cloth and
+      solvers → The body is generated from measurements → What a better arm
+      would have to keep**, id **39**. No outside material went into it (rule 0:
+      the web is not a source for a node) — the references live in the spec.
+
+---
+
+## Next, and why it is next
+
+**Item 2 is a measurement, not a decision**, because every one of the spec's
+§7 questions is cheaper to answer with the gap between the arm root and the
+shoulder surface on the table. The spec names no instrument that reports it, and
+rule 3 says that is a tool in `tools/`, not a script — so item 2 is proposed
+here and waits for the user:
+
+- **2. An instrument for the shoulder and the arm root.** `tools/arms.mjs`:
+  for each of the eleven poses, the shoulder joint centre, the closest point on
+  the torso surface to it and the distance between them; the armscye's
+  circumference and its centroid; the capsule's start and end. That is the
+  table that says whether §1.4's first finding is 2 mm or 2 cm, and it is the
+  baseline anything built afterwards is compared against (rule 6).
+
+Everything past item 2 depends on **§7 question 1**, the representation. Nothing
+is queued for it here, because choosing it is the user's (rule 0).
