@@ -4,8 +4,11 @@ The queue for [pattern-dialog-spec.md](pattern-dialog-spec.md). Newest on top;
 an item is marked done, never deleted, and the spec references it back (rule
 11).
 
-- [ ] **4. `node test/run.mjs`, then commit on `master`** — the gate (rule 6),
-      before the commit and not after it (rule 14).
+- [x] **4. `node test/run.mjs`, then commit on `master`** — done 2026-11-29,
+      in the same run and the same commit as
+      [patterns-menu-todo.md](patterns-menu-todo.md) item 4: **ALL CHECKS
+      PASSED**, exit 0, commit `fa46b6a`. That item records why the two pairs
+      share one commit.
 
 - [x] **3. Correct the documents and the tree** — done 2026-11-29, in the same
       turn as the change (rule 10, rule 0).

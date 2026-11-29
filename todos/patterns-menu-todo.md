@@ -3,15 +3,37 @@
 The queue for [patterns-menu-spec.md](patterns-menu-spec.md). Newest on top; an
 item is marked done, never deleted, and the spec references it back (rule 11).
 
-- [ ] **4. `node test/run.mjs`, then commit on `master`** — the gate (rule 6),
-      which takes about 9.5 minutes, before the commit and not after it (rule
-      14).
+- [x] **4. `node test/run.mjs`, then commit on `master`** — done 2026-11-29.
+      The gate reported **ALL CHECKS PASSED**, exit 0, and the commit is
+      `fa46b6a`, *"the pattern producers get a menu named for what they
+      make"*, on `master` (rule 14).
+
+      **One commit for both pairs**, not two. The two pieces of work touch the
+      same lines of `app/js/main.js` and `docs/17-interface.md` and the same
+      binary `docs/knowledge.db`, the second having been done in the same turn
+      as the first, so there is no clean split to stage —
+      [19-todo.md](19-todo.md)'s *"one per commit"* is not honoured here, and
+      that is said rather than hidden.
+
+      **A stale gate run had to be killed.** The first run was started against
+      the tree as it stood after item 1 and was still going when
+      [pattern-dialog-todo.md](pattern-dialog-todo.md) changed `main.js` again;
+      two concurrent runs of this suite contend, so it was killed (exit 144,
+      which is the kill and not a failure) and the surviving run is the one
+      against the committed tree. Starting the gate before the work is finished
+      buys nothing: rule 6 says before committing, and that is the only
+      deadline it has.
 
 - [x] **3. Correct the documents and the tree** — done 2026-11-29, in the same
       turn as the change (rule 10, rule 0).
 
       `docs/17-interface.md`: the bar reads **eight entries over fourteen
-      dialogs and nine commands** with `patterns ▾` in it and a row of its own
+      dialogs and nine commands** — a figure
+      [pattern-dialog-todo.md](pattern-dialog-todo.md) item 3 had to correct
+      the same day, by counting on the page instead of carrying the
+      paragraph's own arithmetic forward: it is fifteen on the bar and
+      eighteen in all. Left as written, because this is the record of what was
+      done here — with `patterns ▾` in it and a row of its own
       in the entry table, the `patterns` paragraph says what the menu is named
       for, the panel's reading becomes `pattern · try a pattern on · loose
       ends -- waistband, sewing time, asym darts · the drape · view`, **21
