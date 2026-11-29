@@ -1,0 +1,19 @@
+Mesures:
+M1 Tour de poitrine
+M2 Tour de taille
+M3 Tour des petites hanches
+M4 Tour du bassin
+M5 Longueur taille dos
+M6 Longueur taille devant
+M7 Hauteur de poitrine
+M8 Hauteur des petites hanches
+M9 Hauteur du bassin
+M10 Ecart de poitrine
+M11 Carrure dos
+M12 Carrure devant
+M13 Tour d'encolure
+M14 Longueur d'épaule
+M15 Longueur du bras
+M16 Hauteur du bras au coude
+M17 Tour du bras
+M18 Tour du poignet
