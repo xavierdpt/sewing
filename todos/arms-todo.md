@@ -22,6 +22,49 @@ bent, and the shoulders able to shrug. The spec's §1 is what exists, §2 the fi
 targets, §4 the missing parameters and §7 the seven questions only the user can
 settle.
 
+- [x] **9. A tapered, jointed arm. DONE 2026-11-29.** Spec §7g. **Three**
+      segments per side, not two: one capsule cannot taper, and two cannot
+      express the forearm's own maximum, which sits between the wrist and the
+      elbow rather than at either end. Four stations, each from its own
+      measurement — `upperArmGirth` 28, `elbowGirth` 25, `forearmGirth` 26,
+      `wristGirth` 16 cm, over `shoulderToElbow` 33 and `shoulderToWrist` 57.
+      `elbowFlex` defaults to 0, so every predefined pose is the straight arm
+      it always was (D4).
+
+      **T3 is delivered**, and the user's three statements are gate checks: the
+      girth reaches a maximum before the elbow, dips at the elbow, is smaller
+      towards the hand. **T4 is now a number**: bending to 90° lengthens the
+      path over the outside of the elbow by **6.33 cm** against the 6.25 that
+      `r·θ` predicts, and to 9.45 at 135°. That is **+11 %** where skin does
+      **+44 %** (spec §5.4) — the kinematic half of T4, not the material half,
+      and the gap is now measured.
+
+      Also closed: **§1.4's second fault**. The arm girths went into the
+      `MEASUREMENTS` table (D6), so `upperArmGirth` derives **[14, 50.4]**
+      where the arms dialog had a hand-written `15, 60`. The arms dialog keeps
+      the angles and the switches, which are not measurements.
+
+      Consumers updated for the taper: `closestArm` interpolates the radius as
+      `closestLeg` already did, `armMesh` draws tapered tubes capped only at
+      the shoulder and the wrist, `armscye` picks the **upper arm** explicitly
+      so the armhole cannot depend on `elbowFlex`, and `sdf.js` passes `rA`/`rB`
+      — which it already supported, because the legs needed it.
+
+      **The instrument was wrong first, again.** The T4 table initially
+      reported the outer and inner paths as exactly equal with the gain falling
+      past 90°: it rebuilt the offset direction per segment from the global +z
+      and crossed the joint with a chord. The outward side has to be taken in
+      the **bend plane**, and a path over a joint follows the capsule's **arc**.
+      `r·θ` is in the table as the independent prediction the measurement has
+      to agree with — §7e's lesson applied rather than re-learned.
+
+      **Downstream check (§7e):** `tools/poses.mjs` moved the armscye by at
+      most 0.7 cm across the eleven poses. Gate **324 PASS, 0 FAIL** (+13).
+      Container rebuilt and the served page driven through the real control
+      (rule 9): setting *elbow bend* to 100° pulls the wrist from 57 cm to
+      **37.3 cm** from the shoulder, and all six new measurement rows are in
+      the measurements dialog.
+
 - [x] **8. Put the arm into the measurement round trip. DONE 2026-11-29.** `measure()` reported the torso and the legs and **not one arm
       dimension**, so every arm number was unverified by construction (spec
       §4.4 item 3). Three rows added: `shoulderLength` (M14, the surface arc at
@@ -266,13 +309,7 @@ becomes swept rings along a bone chain; the envelope of option (e) is a later
 deformation layer over that rest mesh, not the first thing built. Queued in the
 order §7f gives, each step shippable on its own:
 
-- **9. A two-segment arm: upper arm + tapered forearm.** `elbowFlex`, segment
-  lengths from M16 and M15 − M16, radius tapering to M18 at the wrist. The
-  collider already carries tapered capsules — `sdf.js:284` pushes `rA`/`rB` and
-  the legs already use them — so **T3** costs little, and T4 becomes a number
-  that can be measured before anything is built to produce it. Still capsules,
-  so step 11 can throw it away cheaply. Needs D6's measurement rows first, or
-  it has nowhere to read M16 and M18 from.
+- ~~9. A two-segment arm~~ — done as **three** segments, below.
 - **10. Couple the shoulder ring to `armRaise`** at the ≈2:1 scapulohumeral
   rhythm. **T2 and T5.** Independent of 9 and 11.
 - **11. Replace the capsules with generic swept rings** over a bone chain —

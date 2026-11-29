@@ -104,7 +104,12 @@ too"* is therefore **absent, not broken** — there is no code path it could tak
 
   §7e records the one that was nearly shipped instead.
 
-- **`upperArmGirth` bypasses the derived ranges.** Every other girth gets its
+- **`upperArmGirth` bypassed the derived ranges. FIXED 2026-11-29** by item 9,
+  which moved it into the `MEASUREMENTS` table with the other arm girths (D6);
+  `measurementRanges()` now derives it as **[14, 50.4]** where the arms dialog
+  had a hand-written `15, 60`. The paragraph below is what it was.
+
+  Every other girth gets its
   bounds from `measurementRanges()` (`body.js:287`), derived from `SIZE_CHART`.
   `upperArmGirth` is not in the `MEASUREMENTS` table (`main.js:2508`) and not in
   `SIZE_CHART.keys`; it lives in the arms dialog with a **hand-written `15, 60`**
@@ -769,6 +774,62 @@ it costs nothing to throw away, and it is what turns T3 and T4 from arguments
 into numbers. Step 11 then changes the *representation* with those numbers
 already in the gate — which is the order item 7 showed matters, since the
 instrument has to exist before the change it judges.
+
+## 7g. What a three-segment arm delivered, and what it did not
+
+Item 9. **T3 is done and T4 is now a number rather than an argument.**
+
+### The profile, which is the user's own description turned into geometry
+
+One capsule of constant radius cannot taper; two cannot express the forearm's
+own maximum, which sits between the wrist and the elbow rather than at either.
+So the arm is **three** tapered capsules and four stations, each from its own
+measurement:
+
+| station | from the shoulder | girth | measurement |
+|---|---|---|---|
+| shoulder | 0.0 cm | 28.0 cm | `upperArmGirth`, M17 |
+| elbow | 33.0 | **25.0** | `elbowGirth`, taken bent |
+| forearm | 39.0 | **26.0** | `forearmGirth` |
+| wrist | 57.0 | 16.0 | `wristGirth`, M18 |
+
+All three of the user's statements now hold and are asserted in the gate:
+the girth reaches a maximum before the elbow, dips at the elbow, and is
+smaller towards the hand.
+
+### T4, for capsules: the outside of the elbow
+
+`node tools/arms.mjs`. The outer path gains very nearly the arc the bend
+sweeps, `r·θ`, with a small excess from the taper:
+
+| `elbowFlex` | outer path | inner path | outer gain | `r·θ` |
+|---|---|---|---|---|
+| 0° | 57.00 cm | 57.00 | 0.00 | 0.00 |
+| 30° | 59.16 | 54.99 | 2.16 | 2.08 |
+| 90° | 63.33 | 50.83 | **6.33** | 6.25 |
+| 135° | 66.45 | 47.70 | **9.45** | 9.37 |
+
+**This is the kinematic half of T4 and not the material half.** +6.33 cm at 90°
+is **+11 %**, where §5.4 measures skin at **+44 %**. Capsules give the geometry
+of a hinge; the rest is the envelope layer of §7a, and the gap is now a number
+rather than a hope.
+
+### The instrument was wrong first, again
+
+The T4 table's first version reported the outer and inner paths as **exactly
+equal** and the gain **falling** beyond 90°. It rebuilt the offset direction
+per segment from the global +z and joined the segments with a straight chord
+across the joint. The correction is that the outward side has to be taken **in
+the bend plane** — the plane of the two segment directions — and that a path
+over a joint follows the capsule's **arc**, not the chord. `r·θ` in the table
+is there as the independent prediction the measurement has to agree with,
+which is what §7e said was missing the first time.
+
+### What did not change
+
+The armscye moved at most 0.7 cm in any of the eleven poses, and `Legs apart`
+and the two overhead poses not at all. The downstream instrument was run
+because §7e says to, not because anything suggested a problem.
 
 ## 8. Done
 

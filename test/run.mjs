@@ -247,7 +247,7 @@ line('arms, shoulders and predefined poses');
     joints.length === 2 && Math.abs(joints[0].p[0] + joints[1].p[0]) < 1e-9);
   const segs = b.armSegments();
   check('upper arm radius comes from its girth',
-    Math.abs(segs[0].r - 28 / (2 * Math.PI)) < 1e-9, `${segs[0].r.toFixed(2)} cm`);
+    Math.abs(segs[0].rA - 28 / (2 * Math.PI)) < 1e-9, `${segs[0].rA.toFixed(2)} cm`);
   const inside = b.closestArm(segs[0].a);
   check('a point at the joint is inside the arm', inside.signed < 0,
     `${inside.signed.toFixed(2)} cm`);
@@ -276,10 +276,56 @@ line('arms, shoulders and predefined poses');
     const sloped = new Body({ shoulderSlope: 'Very Sloping Shoulders' }).measure().shoulderLength;
     check('a more sloping shoulder gives a longer seam too',
       sloped > m.shoulderLength, `${m.shoulderLength.toFixed(2)} -> ${sloped.toFixed(2)} cm`);
-    // The gap this pair exists to close, asserted so it cannot close by
-    // accident: the capsule is an UPPER arm, and M15 is about 59 cm.
-    check('the arm is still only an upper arm',
-      m.armLength > 25 && m.armLength < 40, `${m.armLength.toFixed(2)} cm, M15 is ~59`);
+    check('the arm reaches the wrist', Math.abs(m.armLength - b.m.shoulderToWrist) < 0.01,
+      `${m.armLength.toFixed(2)} cm`);
+    check('shoulder to elbow round-trips',
+      Math.abs(m.shoulderToElbow - b.m.shoulderToElbow) < 0.01);
+    for (const k of ['elbowGirth', 'forearmGirth', 'wristGirth']) {
+      check(`${k} round-trips`, Math.abs(m[k] - b.m[k]) < 1e-6, `${m[k].toFixed(2)} cm`);
+    }
+  }
+
+  // The arm has an elbow and a taper (todos/arms-todo.md item 9, target T3).
+  // These three checks are the user's own description of the shape, turned
+  // into assertions: "the circumferences must reach a maximum before the
+  // elbow, then go down at the elbow, then get slightly bigger until the
+  // shoulder", read from the hand towards the shoulder.
+  {
+    const segs = b.armSegments().filter((q) => q.side === -1);
+    check('three segments per arm', segs.length === 3, segs.map((q) => q.part).join(' '));
+    const G = (r) => 2 * Math.PI * r;
+    const shoulder = G(segs[0].rA), elbow = G(segs[0].rB);
+    const forearm = G(segs[2].rA), wrist = G(segs[2].rB);
+    check('the forearm is fullest before the elbow, not at the wrist',
+      forearm > wrist, `${forearm.toFixed(1)} > ${wrist.toFixed(1)} cm`);
+    check('the girth dips at the elbow',
+      elbow < forearm && elbow < shoulder, `${elbow.toFixed(1)} cm`);
+    check('and rises again to the shoulder',
+      shoulder > elbow, `${elbow.toFixed(1)} -> ${shoulder.toFixed(1)} cm`);
+    // T3 as a query rather than as a radius: a point just outside the wrist
+    // must be outside the arm, which a constant-radius capsule got wrong --
+    // at the upper arm's radius it would have been 4.46 cm thick at the wrist.
+    const st = b.armStations(-1);
+    const out = [st.wrist[0], st.wrist[1], st.wrist[2] + 16 / (2 * Math.PI) + 0.5];
+    check('the collider tapers too: just outside the wrist is outside the arm',
+      b.closestArm(out).signed > 0, `${b.closestArm(out).signed.toFixed(2)} cm`);
+  }
+
+  // T4 is not delivered here, but the hinge it needs is: bending the elbow
+  // must bring the wrist nearer the shoulder, and must not move it when the
+  // angle is zero -- which is what keeps every existing pose unchanged (D4).
+  {
+    const straight = new Body().armStations(-1);
+    const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    let last = d(straight.shoulder, straight.wrist);
+    check('a straight elbow is the default', Math.abs(last - b.m.shoulderToWrist) < 0.01);
+    for (const flex of [45, 90, 135]) {
+      const st = new Body({ elbowFlex: flex }).armStations(-1);
+      const now = d(st.shoulder, st.wrist);
+      check(`elbow at ${flex} brings the wrist in`, now < last - 1,
+        `${now.toFixed(1)} cm from the shoulder`);
+      last = now;
+    }
   }
 
   const peri = (body, side = -1) => {

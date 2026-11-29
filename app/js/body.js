@@ -120,7 +120,16 @@ export const DEFAULT_BODY = {
   waistToHip: 20,               // waist down to the low hip
   crotchDepth: 27,              // waist down to the crotch (the rise)
   waistToKnee: 58,
-  upperArmGirth: 28,            // around the widest part of the upper arm
+  upperArmGirth: 28,            // M17, around the widest part of the upper arm
+  // The arm below the biceps. Until 2026-11-29 none of these existed and the
+  // arm was ONE capsule of 0.19 * height with a constant radius -- an upper
+  // arm, no elbow, no forearm, no wrist (todos/arms-spec.md section 9).
+  elbowGirth: 25,               // around the elbow, taken BENT, as the sheet does
+  forearmGirth: 26,             // the fullest part of the forearm
+  wristGirth: 16,               // M18
+  shoulderToElbow: 33,          // M16, shoulder point to elbow
+  shoulderToWrist: 57,          // M15, shoulder point to wrist. See armSegments.
+  elbowFlex: 0,                 // degrees the elbow is bent; 0 is a straight arm
   armRaise: 10,                 // abduction: degrees away from the side
   armForward: 5,                // flexion: degrees forward of the coronal plane
   legSpread: 2,                 // abduction: degrees apart
@@ -205,10 +214,18 @@ const CHART_MARGIN = 0.25;          // of the chart's own span, at each end
 const CHART_LENGTHS = ['backLength', 'bustHeightFromCBNP', 'frontLengthFromCBNP'];
 // Not in the chart, and bodies, so the default body carried across the stature
 // range is the honest bound.
-const SCALED_LENGTHS = ['waistToHip', 'crotchDepth', 'waistToKnee'];
+const SCALED_LENGTHS = ['waistToHip', 'crotchDepth', 'waistToKnee',
+  'shoulderToElbow', 'shoulderToWrist'];
 // Not in the chart and not stature-driven: half the default to nearly twice
 // it. The weakest rule here, and marked as such.
-const SPREAD_GIRTHS = { thighGirth: [0.5, 1.8], kneeGirth: [0.5, 1.8] };
+const SPREAD_GIRTHS = { thighGirth: [0.5, 1.8], kneeGirth: [0.5, 1.8],
+  // The arm girths take the same rule, and inherit the same weakness. ANSUR II
+  // has real distributions for all three -- forearm with the elbow flexed 90
+  // degrees and the fist clenched, elbow over the olecranon, wrist over the
+  // stylion -- and todos/arms-spec.md section 5.5 is where they should come
+  // from. Until they do, this is the honest bound rather than an invented one.
+  upperArmGirth: [0.5, 1.8], elbowGirth: [0.5, 1.8],
+  forearmGirth: [0.5, 1.8], wristGirth: [0.5, 1.8] };
 
 /**
  * The relations the size chart holds across every one of its rows: the bust is
@@ -327,6 +344,7 @@ export function standardSize(index) {
 export const LENGTH_KEYS = ['height', 'bust', 'underBust', 'waist', 'lowHip',
   'neckCircumference', 'neckHeight', 'backLength', 'bustHeightFromCBNP', 'frontLengthFromCBNP',
   'backWidth', 'apexToApex', 'upperArmGirth', 'thighGirth', 'kneeGirth',
+  'elbowGirth', 'forearmGirth', 'wristGirth', 'shoulderToElbow', 'shoulderToWrist',
   'midThighGirth', 'waistToHip', 'crotchDepth', 'waistToKnee',
   'hipWidth', 'hipThickness', 'waistWidth', 'waistThickness',
   'shoulderDrop', 'lateralShift', 'bustAsym'];
@@ -973,6 +991,10 @@ export class Body {
   measure() {
     const uApex = this.uOfApex();
     const vWaist = this.vOfY(0);
+    const st = this.armStations(-1);
+    const arm = this.armSegments().filter((q) => q.side === -1);
+    const upperArm = arm.find((q) => q.part === 'upperArm');
+    const forearm = arm.find((q) => q.part === 'forearmLower');
     return {
       bust: this.girthAt(this.vOfY(this.heights.bust)),
       underBust: this.girthAt(this.vOfY(this.heights.underBust)),
@@ -1012,11 +1034,17 @@ export class Body {
       // only that nothing mangled it on the way. `thighGirth` above is the
       // same shape of check.
       upperArmGirth: 2 * Math.PI * (this.M.upperArmGirth / (2 * Math.PI)),
-      // M15/M16 have nowhere to go yet, and this is the number standing in for
-      // both: the capsule is `0.19 * height` long, an upper arm with no elbow
-      // and no forearm. Reported so the gap against a real arm length is
-      // visible in the table rather than buried in `armSegments`.
-      armLength: 0.19 * this.M.height,
+      // M16 and M15, re-measured off the chain rather than echoed back: the
+      // distance shoulder-to-elbow, and the path along the arm to the wrist.
+      // With the elbow straight the second equals `shoulderToWrist`; bend it
+      // and the path stays while the straight-line distance shortens, which is
+      // the difference that makes this a measurement and not a copy.
+      shoulderToElbow: dist(st.shoulder, st.elbow),
+      armLength: dist(st.shoulder, st.elbow) + dist(st.elbow, st.wrist),
+      // The girth profile's four stations, read off the capsule radii.
+      elbowGirth: 2 * Math.PI * upperArm.rB,
+      forearmGirth: 2 * Math.PI * forearm.rA,
+      wristGirth: 2 * Math.PI * forearm.rB,
     };
   }
 
@@ -1248,22 +1276,71 @@ export class Body {
     return [-1, 1].map((side) => ({ side, p: this.point(side < 0 ? 0.25 : 0.75, v) }));
   }
 
-  /** Upper arm as a capsule: centre line plus radius. */
+  /**
+   * The arm, as a chain of tapered capsules: upper arm, then the forearm in
+   * two, so the girth profile a real arm has can be expressed at all.
+   *
+   * Reading from the hand towards the shoulder the circumference rises to a
+   * maximum before the elbow, dips AT the elbow, then rises again to the
+   * biceps. One capsule of constant radius cannot say that, and nor can two:
+   * the forearm's own maximum sits between the wrist and the elbow, so it
+   * needs a station of its own. Hence three segments and four stations --
+   * wrist, forearm, elbow, shoulder -- each from its own measurement.
+   *
+   * `shoulderToWrist` (M15) is taken with the arm BENT, which is what puts a
+   * sleeve's ease into the measurement itself. Used here as a straight-arm
+   * length it is therefore slightly long; that is a known and recorded
+   * approximation (todos/arms-spec.md section 7b), not an oversight, and it is
+   * the reason the forearm length is derived by subtraction rather than asked.
+   */
   armSegments() {
     const M = this.M;
-    const r = M.upperArmGirth / (2 * Math.PI);
-    const L = 0.19 * M.height;
+    const g = (cm) => cm / (2 * Math.PI);
+    const rShoulder = g(M.upperArmGirth), rElbow = g(M.elbowGirth);
+    const rForearm = g(M.forearmGirth), rWrist = g(M.wristGirth);
+    const L1 = M.shoulderToElbow;
+    const L2 = Math.max(1, M.shoulderToWrist - M.shoulderToElbow);
+    // The forearm's fullest part sits near the elbow, not midway: a quarter of
+    // the way down is where the belly of the muscle is.
+    const FOREARM_MAX_AT = 0.25;
     const raise = (M.armRaise * Math.PI) / 180;
     const fwd = (M.armForward * Math.PI) / 180;
-    return this.shoulderJoints().map(({ side, p }) => {
-      // hangs down, swung out by the raise angle and forward by the flexion
-      const d = norm([
+    const flex = ((M.elbowFlex || 0) * Math.PI) / 180;
+    const out = [];
+    for (const { side, p } of this.shoulderJoints()) {
+      const d1 = norm([
         side * Math.sin(raise) * Math.cos(fwd),
         -Math.cos(raise),
         Math.sin(fwd),
       ]);
-      return { side, a: p, b: add(p, mul(d, L)), r, dir: d };
-    });
+      const elbow = add(p, mul(d1, L1));
+      // The elbow is a hinge, and its axis is roughly medio-lateral, so the
+      // forearm swings FORWARD out of the upper arm's line. Build that
+      // direction by taking the part of +z perpendicular to the upper arm,
+      // which degenerates only when the arm already points along z -- and then
+      // -y serves instead.
+      let f = sub([0, 0, 1], mul(d1, dot(d1, [0, 0, 1])));
+      if (len(f) < 1e-6) f = sub([0, -1, 0], mul(d1, dot(d1, [0, -1, 0])));
+      f = norm(f);
+      const d2 = norm(add(mul(d1, Math.cos(flex)), mul(f, Math.sin(flex))));
+      const mid = add(elbow, mul(d2, L2 * FOREARM_MAX_AT));
+      const wrist = add(elbow, mul(d2, L2));
+      out.push({ side, part: 'upperArm', a: p, b: elbow,
+        rA: rShoulder, rB: rElbow, dir: d1 });
+      out.push({ side, part: 'forearmUpper', a: elbow, b: mid,
+        rA: rElbow, rB: rForearm, dir: d2 });
+      out.push({ side, part: 'forearmLower', a: mid, b: wrist,
+        rA: rForearm, rB: rWrist, dir: d2 });
+    }
+    return out;
+  }
+
+  /** Where the elbow and the wrist are, which `measure()` and the tools want. */
+  armStations(side = -1) {
+    const segs = this.armSegments().filter((q) => q.side === side);
+    const upper = segs.find((q) => q.part === 'upperArm');
+    const lower = segs.find((q) => q.part === 'forearmLower');
+    return { shoulder: upper.a, elbow: upper.b, wrist: lower.b };
   }
 
   /** Distance from p to the arm capsules, with the closest point and normal. */
@@ -1273,11 +1350,12 @@ export class Body {
       const ab = sub(seg.b, seg.a);
       const t = clamp(dot(sub(p, seg.a), ab) / (dot(ab, ab) || 1), 0, 1);
       const q = add(seg.a, mul(ab, t));
+      const r = seg.rA + (seg.rB - seg.rA) * t;
       const d = dist(p, q);
-      const signed = d - seg.r;
+      const signed = d - r;
       if (!best || signed < best.signed) {
         const n = d > 1e-6 ? mul(sub(p, q), 1 / d) : [seg.side, 0, 0];
-        best = { point: add(q, mul(n, seg.r)), normal: n, signed, seg, t };
+        best = { point: add(q, mul(n, r)), normal: n, signed, seg, t };
       }
     }
     return best;
@@ -1292,13 +1370,17 @@ export class Body {
    * a drawn oval that has to be redrawn whenever the body changes.
    */
   armscye(side = -1, { margin = 1.0, samples = 220 } = {}) {
-    const seg = this.armSegments().find((s2) => s2.side === side);
+    // The UPPER arm carves the armhole; the forearm is nowhere near the torso
+    // unless the elbow is bent right up, and letting it vote would make the
+    // armscye depend on `elbowFlex`, which an armhole does not.
+    const seg = this.armSegments().find((s2) => s2.side === side && s2.part === 'upperArm');
     if (!seg) return [];
     const inside = (u, v) => {
       const p = this.point(u, v);
       const ab = sub(seg.b, seg.a);
       const t = clamp(dot(sub(p, seg.a), ab) / (dot(ab, ab) || 1), 0, 1);
-      return dist(p, add(seg.a, mul(ab, t))) - seg.r < margin;
+      const r = seg.rA + (seg.rB - seg.rA) * t;
+      return dist(p, add(seg.a, mul(ab, t))) - r < margin;
     };
     // march a ring of directions out from the joint's (u,v) and find the edge
     const vJ = this.vOfY(seg.a[1]);
@@ -1320,42 +1402,47 @@ export class Body {
     return loop;
   }
 
-  /** Triangle mesh for the arms, for display. */
-  armMesh({ radial = 20, along = 14 } = {}) {
+  /**
+   * Triangle mesh for the arms, for display: a tapered tube per segment, with
+   * a rounded cap at the shoulder and at the wrist only. The joints between
+   * segments are NOT capped -- they share a radius, so the tubes meet flush
+   * and a cap there would be a bulge at the elbow.
+   */
+  armMesh({ radial = 20, along = 10 } = {}) {
     const positions = [], normals = [], indices = [];
-    for (const seg of this.armSegments()) {
+    const segs = this.armSegments();
+    for (const seg of segs) {
       const d = seg.dir;
       const up = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
       const e1 = norm(cross(up, d)), e2 = cross(d, e1);
       const base = positions.length / 3;
-      void along;
-      // A capsule, properly: straight shaft between the two centres with a
-      // hemisphere on each end. The first attempt tapered the radius to zero at
-      // both ends with a sine, which draws a lens, not a limb.
       const L = len(sub(seg.b, seg.a));
-      const total = L + 2 * seg.r;
+      const capA = seg.part === 'upperArm' ? seg.rA : 0;
+      const capB = seg.part === 'forearmLower' ? seg.rB : 0;
+      const total = L + capA + capB;
       for (let j = 0; j <= along; j++) {
-        const sAlong = (j / along) * total - seg.r;       // -r .. L+r from a
-        let rad, axial;
-        if (sAlong < 0) {                                  // proximal cap
-          rad = seg.r * Math.sqrt(Math.max(0, 1 - (sAlong / seg.r) ** 2));
-          axial = sAlong;
-        } else if (sAlong > L) {                           // distal cap
-          const o = sAlong - L;
-          rad = seg.r * Math.sqrt(Math.max(0, 1 - (o / seg.r) ** 2));
-          axial = sAlong;
-        } else {
-          rad = seg.r;
-          axial = sAlong;
+        const sAlong = (j / along) * total - capA;        // -capA .. L+capB
+        let rad;
+        const t = clamp(sAlong / (L || 1), 0, 1);
+        const rHere = seg.rA + (seg.rB - seg.rA) * t;
+        if (sAlong < 0) {
+          rad = seg.rA * Math.sqrt(Math.max(0, 1 - (sAlong / seg.rA) ** 2));
         }
-        const c = add(seg.a, mul(d, axial));
+        else if (sAlong > L) {
+          const o = (sAlong - L) / (seg.rB || 1);
+          rad = seg.rB * Math.sqrt(Math.max(0, 1 - o * o));
+        }
+        else {
+          rad = rHere;
+        }
+        const c = add(seg.a, mul(d, sAlong));
         for (let i = 0; i <= radial; i++) {
           const th = (i / radial) * Math.PI * 2;
           const n = add(mul(e1, Math.cos(th)), mul(e2, Math.sin(th)));
-          const p = add(c, mul(n, rad));
-          positions.push(p[0], p[1], p[2]);
-          // on the caps the outward normal tilts along the axis
-          const nn = norm(add(mul(n, rad), mul(d, sAlong < 0 ? axial : (sAlong > L ? axial - L : 0))));
+          const q = add(c, mul(n, rad));
+          positions.push(q[0], q[1], q[2]);
+          const axial = sAlong < 0 ? sAlong : (sAlong > L ? sAlong - L : 0);
+          const nn = norm(add(mul(n, Math.max(rad, 1e-6)), mul(d, axial)));
           normals.push(nn[0], nn[1], nn[2]);
         }
       }

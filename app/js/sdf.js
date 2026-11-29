@@ -101,7 +101,7 @@ export function limbExtent(surface) {
     [p[0] - r, p[1] - r, p[2] - r], [p[0] + r, p[1] + r, p[2] + r],
   );
   if (surface.includeArms && surface.armSegments) {
-    for (const s of surface.armSegments()) { add(s.a, s.r); add(s.b, s.r); }
+    for (const s of surface.armSegments()) { add(s.a, s.rA); add(s.b, s.rB); }
   }
   if (surface.includeLegs && surface.legSegments) {
     for (const s of surface.legSegments()) { add(s.a, s.rA); add(s.b, s.rB); }
@@ -281,7 +281,7 @@ export class SDF {
   unionLimbs(surface) {
     const segs = [];
     if (surface.includeArms && surface.armSegments) {
-      for (const s of surface.armSegments()) segs.push({ a: s.a, b: s.b, rA: s.r, rB: s.r });
+      for (const s of surface.armSegments()) segs.push({ a: s.a, b: s.b, rA: s.rA, rB: s.rB });
     }
     if (surface.includeLegs && surface.legSegments) {
       for (const s of surface.legSegments()) segs.push({ a: s.a, b: s.b, rA: s.rA, rB: s.rB });

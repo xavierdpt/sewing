@@ -15,6 +15,13 @@ import { Body, POSES } from '../app/js/body.js';
 
 const pad = (s, n) => String(s).padStart(n);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mul3 = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const len3 = (a) => Math.hypot(a[0], a[1], a[2]);
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0]];
 
 // The surface point the joint is derived from: same side, same height. The
 // armscye walk starts from exactly this (u, v), so it is the surface's own
@@ -72,6 +79,93 @@ for (const field of ['rotation', 'lateralShift', 'shoulderDrop']) {
     console.log(`${pad(v, 10)} ${pad(dist(L.surface, base.surface).toFixed(2), 14)}`
       + ` ${pad(dist(L.joint, base.joint).toFixed(2), 13)}`
       + ` ${pad(L.apart.toFixed(2), 10)} ${pad((L.apart - base.apart).toFixed(2), 8)}`);
+  }
+}
+
+// ------------------------------------------------- the girth profile (T3, T4)
+//
+// The arm's own shape, which until 2026-11-29 it did not have: one capsule of
+// constant radius cannot taper and has no elbow. These two tables are the
+// tests for targets T3 and T4 in todos/arms-spec.md.
+
+console.log('\nThe girth profile, shoulder to wrist (T3).');
+console.log('station          from shoulder   girth');
+console.log('                         (cm)     (cm)');
+{
+  const b = new Body();
+  const segs = b.armSegments().filter((q) => q.side === -1);
+  let run = 0;
+  const rows = [['shoulder', 0, segs[0].rA]];
+  for (const q of segs) {
+    run += len3(sub3(q.b, q.a));
+    rows.push([q.part === 'upperArm' ? 'elbow'
+      : q.part === 'forearmUpper' ? 'forearm' : 'wrist', run, q.rB]);
+  }
+  for (const [name, at, r] of rows) {
+    console.log(`${name.padEnd(16)} ${pad(at.toFixed(1), 11)} ${pad((2 * Math.PI * r).toFixed(1), 8)}`);
+  }
+  const g = rows.map(([, , r]) => 2 * Math.PI * r);
+  console.log(`\n  rises to a maximum before the elbow, reading from the wrist: ${g[3] < g[2] ? 'yes' : 'NO'}`);
+  console.log(`  dips at the elbow:                                            ${g[1] < g[0] && g[1] < g[2] ? 'yes' : 'NO'}`);
+  console.log(`  smaller towards the hand:                                     ${g[3] < g[2] ? 'yes' : 'NO'}`);
+}
+
+// T4: bending the elbow lengthens the path over the OUTSIDE of it. On capsules
+// that is exact geometry rather than a model -- the outer offset gains the arc
+// the bend sweeps, r * theta -- so the table doubles as a check that the hinge
+// is built right. Skin does more than this (+44 %, spec section 5.4); the
+// envelope layer is what would add the rest.
+console.log('\nThe path over the outside of the elbow (T4).');
+console.log('elbowFlex   outer path   inner path   outer gain   r*theta');
+console.log('    (deg)        (cm)         (cm)         (cm)      (cm)');
+{
+  let base = null;
+  for (const flex of [0, 30, 60, 90, 135]) {
+    const b = new Body({ elbowFlex: flex });
+    const segs = b.armSegments().filter((q) => q.side === -1);
+    // The bend happens in the plane of the two segment directions, so the
+    // outward side has to be taken IN THAT PLANE -- and the path over a joint
+    // follows the capsule's ARC, not the chord across it. The first version of
+    // this did neither: it rebuilt the offset direction per segment from the
+    // global +z and joined the pieces with a straight line, which made the
+    // outer and inner paths come out exactly equal and the gain FALL beyond
+    // 90 degrees. A number that looked like a measurement and was not.
+    const upper = segs[0], rest = segs.slice(1);
+    const d1 = upper.dir, d2 = rest[0].dir;
+    const theta = Math.acos(Math.max(-1, Math.min(1, dot3(d1, d2))));
+    let n = cross3(d1, d2);
+    const bent = len3(n) > 1e-9;
+    if (bent) n = mul3(n, 1 / len3(n));
+    // perpendicular to `d` in the bend plane, pointing AWAY from the wedge the
+    // bend closes: that is the extensor side, the outside of the elbow
+    const outward = (d) => {
+      if (!bent) return [0, 0, 0];
+      const o = cross3(n, d);
+      const k = dot3(o, d2) < 0 ? 1 : -1;      // away from where the forearm goes
+      return mul3(o, k / len3(o));
+    };
+    const pathOn = (sign) => {
+      let L = 0;
+      for (const q of segs) {
+        const o = mul3(outward(q.dir), sign);
+        const pts = [];
+        for (let k = 0; k <= 12; k++) {
+          const t = k / 12;
+          const c = add3(q.a, mul3(sub3(q.b, q.a), t));
+          const r = q.rA + (q.rB - q.rA) * t;
+          pts.push(add3(c, mul3(o, r)));
+        }
+        for (let i = 1; i < pts.length; i++) L += len3(sub3(pts[i], pts[i - 1]));
+      }
+      // the elbow itself: the surface turns through `theta` at the joint's
+      // radius, and that arc is the whole of what bending adds
+      return L + sign * upper.rB * theta;
+    };
+    const outer = pathOn(1), inner = pathOn(-1);
+    if (base === null) base = outer;
+    const rElbow = segs[0].rB;
+    console.log(`${pad(flex, 9)} ${pad(outer.toFixed(2), 12)} ${pad(inner.toFixed(2), 12)}`
+      + ` ${pad((outer - base).toFixed(2), 12)} ${pad((rElbow * flex * Math.PI / 180).toFixed(2), 9)}`);
   }
 }
 

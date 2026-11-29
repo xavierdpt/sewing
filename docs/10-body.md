@@ -244,9 +244,18 @@ A full skinned game rig would buy animation this project has no use for. What it
 from arms is an **armhole** and the ability to **move** and see what binds. So:
 
 - The torso stays a clean `(u,v)` tube — everything downstream depends on that — and the
-  arms are **jointed capsules** attached at shoulder joints derived from the back width
-  and the shoulder slope, with a radius from the upper arm girth.
-- Two pose angles: **abduction** (raise) and **flexion** (forward).
+  arms are **jointed capsules** attached at shoulder joints **taken from the surface**, so
+  they follow every deformation `point()` applies (`todos/arms-todo.md` item 7).
+- **The arm is a chain of three tapered capsules, since 2026-11-29**: upper arm, then the
+  forearm in two. Reading from the hand towards the shoulder the girth rises to a maximum
+  before the elbow, dips *at* the elbow, then rises again to the biceps — which one
+  capsule of constant radius cannot say, and nor can two, because the forearm's own
+  maximum sits between the wrist and the elbow. Four stations, each from its own
+  measurement: `wristGirth` (M18) 16, `forearmGirth` 26, `elbowGirth` 25 and
+  `upperArmGirth` (M17) 28 cm on the default body, over `shoulderToElbow` (M16) 33 cm and
+  `shoulderToWrist` (M15) 57.
+- Three pose angles: **abduction** (raise), **flexion** (forward) and **`elbowFlex`**,
+  which defaults to 0 so that every predefined pose is the straight arm it always was.
 - The **armscye is found, not drawn**: it is the curve on the torso where the arm
   capsule comes within a margin of it. So it responds to back width, shoulder slope and
   pose instead of being an oval that has to be redrawn whenever the body changes.
@@ -263,18 +272,27 @@ positions a garment has to survive, not an animation system:
 ```
 pose                 armscye  cloth in the arm   fit on the torso alone
                         (cm)   verts   deepest   median gap  tension  verdict
-Rest (standing)         46.3      18      3.87         1.00     0.17  good fit
-Arms forward            50.1      12      3.53         1.00     0.17  good fit
-Reach across            59.9      13      3.52         0.96     0.15  good fit
-Arms raised             42.2      10      4.13         1.00     0.17  good fit
-Arms overhead           42.2      10      4.38         1.00     0.17  good fit
-Slouched                47.7      12      3.66         0.93     0.53  TOO SMALL - straining badly
-Walking stride          46.4      18      3.78         1.00     0.17  good fit
-Long stride             46.6      18      3.64         1.00     0.17  good fit
-Climbing stairs         46.3      18      3.71         1.00     0.17  good fit
-Sitting                 49.0      16      3.53         1.00     0.17  good fit
-Legs apart              45.4      16      3.96         1.00     0.17  good fit
+Rest (standing)         45.9      18      3.82         1.00     0.17  good fit
+Arms forward            49.2      12      3.53         1.00     0.17  good fit
+Reach across            59.6      13      3.52         0.96     0.15  good fit
+Arms raised             42.2      10      4.12         1.00     0.17  good fit
+Arms overhead           42.2      10      4.37         1.00     0.17  good fit
+Slouched                47.2      12      3.66         0.93     0.53  TOO SMALL - straining badly
+Walking stride          45.8      18      3.74         1.00     0.17  good fit
+Long stride             46.0      16      3.59         1.00     0.17  good fit
+Climbing stairs         46.0      16      3.67         1.00     0.17  good fit
+Sitting                 48.3      16      3.53         1.00     0.17  good fit
+Legs apart              45.4      16      3.92         1.00     0.17  good fit
 ```
+
+`node tools/arms.mjs` is the arm's own instrument: the girth profile, the shoulder joint
+against the surface it hangs from, and the path over the outside of the elbow. That last
+is **T4's number, for capsules**: bending to 90 degrees lengthens the outer path by
+**6.33 cm** and shortens the inner by the same, against the `r * theta` the geometry
+predicts (6.25); at 135 degrees it is 9.45 cm. Real skin does far more — +44 % at the
+elbow — and closing that gap is what the envelope layer of `todos/arms-spec.md` section
+7a would add. Capsules give the kinematic half of T4 and not the material half, and the
+table says which is which.
 
 `node tools/poses.mjs`, re-run 2026-11-29 **after the shoulder joint was taken from the
 surface** (`todos/arms-todo.md` item 7). The two poses whose figures moved most are the

@@ -2531,6 +2531,16 @@ const MEASUREMENTS = [
   ['waistToKnee', 'waist down to the knee'],
   ['thighGirth', 'fullest part of the upper thigh'],
   ['kneeGirth', 'around the knee'],
+  // The arm. These live here and not in the arms dialog so that they get the
+  // DERIVED bounds of `measurementRanges()` and the unit conversion, like
+  // every other measurement -- `upperArmGirth` used to sit beside the pose
+  // angles with a hand-written 15 to 60 (todos/arms-spec.md D6).
+  ['upperArmGirth', 'fullest part of the upper arm'],
+  ['elbowGirth', 'around the elbow, measured bent'],
+  ['forearmGirth', 'fullest part of the forearm'],
+  ['wristGirth', 'around the wrist'],
+  ['shoulderToElbow', 'shoulder point down to the elbow'],
+  ['shoulderToWrist', 'shoulder point to the wrist, arm bent'],
 ];
 
 /**
@@ -2616,9 +2626,12 @@ fArms.add(params, 'pose', Object.keys(POSES)).name('pose').onChange((v) => {
   refreshGUI();
   if (loadedPattern) drapePattern(loadedPattern);
 });
-fArms.add(torso.m, 'upperArmGirth', 15, 60, 0.5).name('upper arm girth').onFinishChange(refreshBody);
+// The arm girths moved to the measurements dialog, where the bounds are
+// derived rather than written by hand (todos/arms-spec.md D6). What stays here
+// is what this dialog is for: the angles, and the display switches.
 fArms.add(torso.m, 'armRaise', 0, 110, 1).name('arm raise (abduction)').onChange(refreshBody);
 fArms.add(torso.m, 'armForward', -40, 80, 1).name('arm forward (flexion)').onChange(refreshBody);
+fArms.add(torso.m, 'elbowFlex', 0, 145, 1).name('elbow bend').onChange(refreshBody);
 fArms.add(torso.m, 'legSpread', 0, 35, 1).name('legs apart (abduction)').onChange(refreshBody);
 fArms.add(torso.m, 'legForward', -20, 95, 1).name('legs forward (sitting)').onChange(refreshBody);
 fArms.add(torso.m, 'stride', 0, 45, 1).name('stride (one fore, one back)').onChange(refreshBody);
