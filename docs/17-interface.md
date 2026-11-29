@@ -111,7 +111,7 @@ person at the screen can see.
 
 ## What is on the bar so far
 
-Seven entries over eleven dialogs and ten commands, read off the running
+Seven entries over twelve dialogs and nine commands, read off the running
 page rather than off the source — `(unsaved) · body ▾ · fit · actions ▾ ·
 import / export ▾ · files · cloth · tests ▾`:
 
@@ -119,7 +119,7 @@ import / export ▾ · files · cloth · tests ▾`:
 |---|---|---|
 | **body ▾** | *a menu* | → **size and units** (the size chart, the unit, `reframe the view`), **measurements** (titled `measurements (cm)`, 17 sliders + the nested breadth-and-depth 4), **shape**, **asymmetry**, **arms, legs and poses** |
 | **fit** | fit (static, no physics) | the static fit onto the body: nine rows, `relax` and the eight numbers it reads ([fit-dialog-spec.md](../todos/fit-dialog-spec.md)) |
-| **actions ▾** | *a menu of commands* | → `try the current pattern on`, `draft, sew and hang it [K]`, `put the pieces on the table [T]`, `1. lay the pieces out [J]`, `2. sew / stop the seams [W]`, `3. weld what closed, and drop [X]` ([action-menus-spec.md](../todos/action-menus-spec.md)) |
+| **actions ▾** | *five commands and one dialog* | → `try the current pattern on`, `draft, sew and hang it [K]`, `put the pieces on the table [T]`, `1. lay the pieces out [J]`, `2. sew / stop the seams [W]` — a **dialog**, titled `sew the seams`: the start/stop button and the six numbers the pass reads ([sew-dialog-spec.md](../todos/sew-dialog-spec.md)) — `3. weld what closed, and drop [X]` ([action-menus-spec.md](../todos/action-menus-spec.md)) |
 | **import / export ▾** | *a menu of commands* | → the pattern JSON in, the pattern SVG and JSON out, the garment OBJ out |
 | **files** | save and load | the dress form and the pattern: saving, not exporting (docs/14-editing.md §5) |
 | **cloth** | cloth | the fabric parameters every test draws on |
@@ -161,7 +161,9 @@ python3 tools/viewshot.py bar.png --clear-ui-state \
 opens by calling the problem. (Unchanged by the command menus: they took
 fourteen *buttons* off seven sections on 2026-11-28 and two more on 2026-11-29
 — `draft, sew and hang it [K]` and `put the pieces on the table [T]` — and no
-section.) Measured the same way, reading
+section. Unchanged, too, by the sew dialog of 2026-11-29, which took the six
+rows of a *subfolder*: `sewing by hand` is still a section of the panel, with
+`select` and `move the selection` in it.) Measured the same way, reading
 `.lil-gui.autoPlace > .children > .lil-gui > .title` (the `.root` selector
 also catches the folders *inside* the dialogs, which is how the first reading
 of this counted one too many), 2026-11-28, on the repository copy and on the
@@ -183,7 +185,7 @@ was born on the bar rather than migrated to it: `drape (Cusick)`, added
 2026-11-28: `shell (step two)` and `explicit joining`, which drove the
 standard-triangle library ([tile-library-spec.md](../todos/tile-library-spec.md)).
 `covers`, `ease`, `vLo` and `vHi` moved out of the first into `pattern`,
-which is what they always drove. So: eleven dialogs, seven sections still in
+which is what they always drove. So: twelve dialogs, seven sections still in
 the panel, and the count fell for a reason this document had not anticipated —
 a section can also stop existing.
 
@@ -328,6 +330,30 @@ other rows — `flare and gathers` keeps its seven sliders and `the cutting
 table` its tools, which is §5 of that spec still standing: a section named for
 an action it no longer performs.
 [action-menus-todo.md](../todos/action-menus-todo.md) item 7.
+
+**And on 2026-11-29 one of the commands became a dialog again.** The user:
+*"Currently, the sewing parameters are always visible on the right. The goal is
+to move them to the sew action. When the menu is clicked, the modal box must
+appear with the sewing parameters, and a button to start/stop the sewing."* So
+`2. sew / stop the seams [W]` keeps its label and its place, fifth of six, and
+stops being a `Menu.command`: it is a `dialogGUI({ ..., menu: actionsMenu })`
+holding **seven rows** — the toggle, then the six numbers that were the `sew`
+subfolder of `sewing by hand`. Those six had stood on screen all day under a
+heading named after the key that had already left for this menu, which is
+§5 of that spec answered rather than restated.
+
+Two things follow, and both are the command's three consequences read
+backwards: **the `actions` entry does light and the entry does carry the dot**
+while the window is open, because a dialog is a thing on screen; and **the
+button's label is the phase**, `sew the seams [W]` or `stop where it is [W]`,
+synced from `updateHUD` beside `MenuBar.setBrand`, because a pass also ends
+when the stall detector stops it and a button reading *stop* over a still
+garment is a lie about the next press. The panel fell from **76 rows to 70**,
+read off the served container; the section kept `select` and `move the
+selection`.
+[sew-dialog-spec.md](../todos/sew-dialog-spec.md), driven entry-click,
+button-click and `w` key in
+[sew-dialog-todo.md](../todos/sew-dialog-todo.md) item 2.
 
 That work also closed the first of the two labels this section used to list:
 

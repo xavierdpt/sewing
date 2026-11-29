@@ -2235,6 +2235,7 @@ function updateHUD(opts = {}) {
   // calls `updateHUD`, so the bar and the HUD's `pattern` row below cannot
   // disagree: they are read from the same variable in the same paint.
   bar.setBrand(loadedName || '(unsaved)');
+  syncSewButton();
   if (table && table.visible) {
     const r = table.report();
     const row = (k, v, c = '') => `<tr><td>${k}</td><td class="${c}">${v}</td></tr>`;
@@ -2699,10 +2700,48 @@ actionsMenu.command({
   label: '1. lay the pieces out [J]', run: startAssembly,
   hint: 'lift the pieces onto the body as cloth, gravity off, nothing moving yet',
 });
-actionsMenu.command({
-  label: '2. sew / stop the seams [W]', run: toggleSewing,
-  hint: 'draw the selected seams closed at a constant feed; press again to stop the pass where it is',
+// Step 2 is the one entry on this menu that is NOT a command: the sewing has
+// six numbers, and they used to stand in the panel's `sew` subfolder all day,
+// whether anything was being sewn or not. The user, 2026-11-29: *"the sewing
+// parameters are always visible on the right. The goal is to move them to the
+// sew action. When the menu is clicked, the modal box must appear with the
+// sewing parameters, and a button to start/stop the sewing."* So the entry
+// opens a dialog that holds both -- the numbers the pass reads, and the one
+// button that starts it and stops it. todos/sew-dialog-spec.md.
+const sewDialog = dialogGUI({
+  id: 'sew', label: '2. sew / stop the seams [W]', title: 'sew the seams',
+  menu: actionsMenu, width: 430,
+  hint: 'draw the selected seams closed at a constant feed, and the six numbers '
+      + 'the pass reads; the button stops it where it is',
 });
+const fSew = sewDialog.gui;
+// The button first, because it is what the entry was before this dialog
+// existed: open the window and the action is under the pointer, not under six
+// sliders. Its label is the phase -- `pauseSewing` and the stall detector can
+// both end a pass without anyone pressing anything, so a fixed label would be
+// a lie about what the next press does (`syncSewButton`, called from
+// `updateHUD`).
+const sewRunCtl = fSew.add({ w: toggleSewing }, 'w').name('sew the seams [W]');
+fSew.add(params, 'sewSpeedCmPerSec', 0.25, 20, 0.25).name('sewing speed, cm/s')
+  .onChange((v) => { if (sim) sim.opts.sewSpeedCmPerSec = v; });
+fSew.add(params, 'maxTensionGf', 5, 1000, 5).name('thread strength, gram-force')
+  .onChange((v) => { if (sim) sim.maxTensionGf = v; });
+fSew.add(params, 'stitchSoftness', 1, 400, 1)
+  .name('stitch slacker than cloth, x')
+  .onChange((v) => { if (sim) sim.alphaStitch = sim.alphaStretch * v; });
+fSew.add(params, 'weldTolCm', 0.05, 2, 0.05).name('count a seam closed within, cm');
+fSew.add(params, 'forceSeamsShut').name('force open seams shut (the old way)');
+fSew.add(params, 'stitchColour', ['tension', 'seam']).name('colour the stitches by');
+
+/** Say what the next press does: start a pass, or stop the one that is running. */
+let sewRunLabel = '';
+function syncSewButton() {
+  const label = assembling && assembling.phase === 'stitching'
+    ? 'stop where it is [W]' : 'sew the seams [W]';
+  if (label === sewRunLabel) return;        // called once per HUD paint
+  sewRunLabel = label;
+  sewRunCtl.name(label);
+}
 actionsMenu.command({
   label: '3. weld what closed, and drop [X]', run: finishAssembly,
   hint: 'weld only the seams that actually closed, then let the garment fall',
@@ -2974,19 +3013,11 @@ fMove.add({ e: () => selectionAction(arrange.reroll) }, 'e')
   .name('re-roll to hug the body here');
 fMove.add({ r: () => selectionAction(arrange.reset) }, 'r').name('reset to the placement hints');
 
-// The numbers the sewing reads. W and X are on the actions menu
-// (todos/action-menus-spec.md); they were steps 2 and 3 here.
-const fSew = fHand.addFolder('sew');
-fSew.add(params, 'sewSpeedCmPerSec', 0.25, 20, 0.25).name('sewing speed, cm/s')
-  .onChange((v) => { if (sim) sim.opts.sewSpeedCmPerSec = v; });
-fSew.add(params, 'maxTensionGf', 5, 1000, 5).name('thread strength, gram-force')
-  .onChange((v) => { if (sim) sim.maxTensionGf = v; });
-fSew.add(params, 'stitchSoftness', 1, 400, 1)
-  .name('stitch slacker than cloth, x')
-  .onChange((v) => { if (sim) sim.alphaStitch = sim.alphaStretch * v; });
-fSew.add(params, 'weldTolCm', 0.05, 2, 0.05).name('count a seam closed within, cm');
-fSew.add(params, 'forceSeamsShut').name('force open seams shut (the old way)');
-fSew.add(params, 'stitchColour', ['tension', 'seam']).name('colour the stitches by');
+// The numbers the sewing reads LEFT this panel on 2026-11-29: they are in the
+// `2. sew / stop the seams [W]` dialog on the actions menu now, with the
+// button that starts and stops the pass (todos/sew-dialog-spec.md). What is
+// left here is the selection and the moving, which is the arranging W needs
+// done first.
 
 const telemetrySessionId = startTelemetry({
   url: params.serverUrl, enabled: params.telemetry,

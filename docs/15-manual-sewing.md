@@ -479,7 +479,7 @@ The risk was concentrated in one number, so it went first.
 | `[` `]` and `;` `'` | spin, tilt |
 | **M** / **F** / **0** | mirror, flip, reset to the placement hints |
 | drag / shift-drag / alt-drag | the same as the buttons, by hand |
-| **W** | start sewing the seams between the selected pieces — **or stop where they have got to** |
+| **W** | start sewing the seams between the selected pieces — **or stop where they have got to**. Also the `sew the seams` dialog's own button, on `actions ▾` (todos/sew-dialog-spec.md) |
 | **X** | weld what closed, and hand the drape to the side-car |
 
 **X does not drape here.** It welds, starts a local fall as a preview, and
@@ -490,7 +490,10 @@ the side-car is not running, you get the preview and a warning.
 
 **W is a toggle**, because sewing takes time at a known rate rather than being
 an event. Press it and the seams begin closing at `sewSpeedCmPerSec` (the
-`sewing speed, cm/s` slider); press it again and they stop exactly where they
+`sewing speed, cm/s` slider, which since 2026-11-29 is in the `2. sew / stop
+the seams [W]` dialog on the `actions ▾` menu, with the other five numbers of
+this section's old `sew` subfolder and a button that does what the key does —
+todos/sew-dialog-spec.md); press it again and they stop exactly where they
 are, threads still in and holding. So the loop is: select two pieces, sew,
 stop when you have seen enough, look at the report, select the next. A seam
 left half closed resumes from where it stopped rather than starting over.

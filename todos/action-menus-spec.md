@@ -43,6 +43,15 @@ in the order a garment is made, and four file operations:
 | `2. sew / stop the seams` | `toggleSewing` | **W** |
 | `3. weld what closed, and drop` | `finishAssembly` | **X** |
 
+**Superseded for one row, 2026-11-29:** `2. sew / stop the seams [W]` is no
+longer a command. It is a dialog on this menu — the button and the six numbers
+the pass reads — because the user asked for the sewing parameters to move to
+the sew action ([sew-dialog-spec.md](sew-dialog-spec.md)), which is §5's
+reading of `sewing by hand`'s orphaned `sew` subfolder answered. Its label and
+its place in the list are unchanged; what changed is that picking it opens a
+window, so the `actions` entry now lights and the entry carries a dot while it
+is open.
+
 The last two rows arrived 2026-11-29 (todo item 7). They sit between the
 try-on and the numbered sequence because that is the order a garment is made
 in: the two whole-garment routes first — one geometric, one the flared skirt
@@ -112,7 +121,9 @@ program, and an exported SVG is printed and cut.
 on` is left holding `gravity` and `drape iterations`, which are what the try-on
 reads; `sewing by hand`'s `sew` subfolder is left holding six numbers the sewing
 reads. A section named for an action it no longer performs is a label worth
-watching, and §5 records the reading taken of it.
+watching, and §5 records the reading taken of it. **The `sew` subfolder went on
+2026-11-29**, six rows and all, into the dialog its menu entry now opens
+([sew-dialog-spec.md](sew-dialog-spec.md)); `try a pattern on` still stands.
 
 ## 3. A menu entry that is not a dialog
 
@@ -166,6 +177,12 @@ That open item is marked done against this pair, not renumbered.
   (cm/iter)` at 0–0.2 and `try a pattern on`'s `gravity` at 0–0.03 — already
   recorded in [fit-dialog-todo.md](fit-dialog-todo.md) item 3. Removing the
   try-on button does not touch it.
+- **`sewing by hand`'s `sew` subfolder was six numbers under a heading named
+  after the key that had left it.** Answered on 2026-11-29, not by this pair:
+  the user asked for the sewing parameters to move into the sew action, and
+  they are the dialog that entry now opens
+  ([sew-dialog-spec.md](sew-dialog-spec.md)). What that spec names in turn is
+  the section itself, which keeps a name for an action it no longer performs.
 - **`exportPattern` is three labels for one function**: `export pattern SVG`,
   `print the pattern` and `print the pattern SVG` all called it. One label
   survives, which is the point of this work; the variance is noted because it

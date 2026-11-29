@@ -349,7 +349,12 @@ outrank the pattern-editor six below.
       and no section itself, so this count is untouched by them — but two of
       the folders left behind, *try a pattern on* and *sewing by hand*'s
       `sew`, are now numbers named after an action on another menu, which is
-      worth knowing when they are moved.
+      worth knowing when they are moved. **One of the two is answered:** the
+      `sew` subfolder's six numbers moved into the dialog that `2. sew / stop
+      the seams [W]` opens on 2026-11-29
+      ([sew-dialog-spec.md](sew-dialog-spec.md)), so the panel reads 70 rows
+      and *sewing by hand* is `select` and `move the selection` — still a
+      section, and now a section named after the one thing it does not do.
 
       *Do:* move them, newest-pressed first — *the cutting table* and *sewing
       by hand* are the two that want to be open beside the garment at once,

@@ -277,7 +277,10 @@ and the agreement was driven, not read. **`K` and `T` are entries on the
 actions menu as well as keys** — `draft, sew and hang it [K]` and `put the
 pieces on the table [T]`, moved there from the panel on 2026-11-29 — which
 leaves `space`, `U`, `D`, `A` and `C` as the keys whose only control is still
-a row in the panel:
+a row in the panel. **`W` has a button of its own as well**, in the `sew the
+seams` dialog that the actions menu's `2. sew / stop the seams [W]` entry
+opens, beside the six numbers the pass reads
+([sew-dialog-spec.md](../todos/sew-dialog-spec.md)):
 
 `space` play/pause, or relax 20 where there is no simulation · `E` export OBJ · `P` print the pattern ·
 `I` import a pattern · `T` open the **cutting table** · `U` undo a table edit ·
