@@ -96,11 +96,19 @@ export class MenuBar {
    * @param {number} [opts.x]     default position, if nothing is remembered
    * @param {number} [opts.y]
    * @param {boolean} [opts.open] open on first run
+   * @param {boolean} [opts.entry] false for a dialog that NOTHING on the bar
+   *   lists: no entry, no menu item. The window is opened by an action
+   *   instead -- `1. lay the pieces out [J]` opens the arranging window as
+   *   part of laying the pieces out -- and it is only safe where the dialog
+   *   is pinned while it matters, because an unlisted window that can be
+   *   closed is a window a person cannot get back
+   *   (todos/arrange-dialog-spec.md sections 1 and 2).
    * @returns {Dialog}
    */
   dialog(opts) {
     const dlg = new Dialog(this, opts);
     this.dialogs.set(opts.id, dlg);
+    if (opts.entry === false) return dlg;
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -255,6 +263,9 @@ class Menu {
 
 class Dialog {
   constructor(bar, { id, label, title = label, hint = '', width = 430, x, y, open = false }) {
+    // Pinned means the x is not there and `close` refuses: a window whose
+    // section still has something on screen to work on. `setPinned`.
+    this.pinned = false;
     this.bar = bar;
     this.id = id;
     const saved = bar.state[id] || {};
@@ -281,6 +292,7 @@ class Dialog {
     this.titleEl = titleEl;
     this.body = this.el.querySelector('.dlg-body');
     this.foldBtn = this.el.querySelector('.dlg-fold');
+    this.closeBtn = this.el.querySelector('.dlg-close');
 
     // Where it goes if nothing was ever dragged: stacked down the right side,
     // clear of the HUD on the left.
@@ -300,7 +312,7 @@ class Dialog {
 
     this.el.addEventListener('pointerdown', () => bar.raise(this));
     this.foldBtn.addEventListener('click', () => this.setCollapsed(!this.collapsed));
-    this.el.querySelector('.dlg-close').addEventListener('click', () => this.close());
+    this.closeBtn.addEventListener('click', () => this.close());
     this._dragFrom(this.el.querySelector('.dlg-bar'));
   }
 
@@ -373,6 +385,28 @@ class Dialog {
     if (!this.hint) this.titleEl.title = s;   // ...so a clipped name is readable
   }
 
+  /**
+   * Refuse to close while the section still has work on screen.
+   *
+   * The x is REMOVED rather than disabled: a dead button is a thing a person
+   * presses twice and then wonders about, and the fold button next to it is
+   * the gesture that actually gives the garment the screen back. Collapsing is
+   * untouched by the pin, which is what the user asked for: *"The window
+   * cannot be closed while there are pieces that can be moved or selected, but
+   * can be collapsed"* (2026-11-29, todos/arrange-dialog-spec.md section 2).
+   *
+   * Pinned is never remembered. It is derived from what is in hand, pushed
+   * from the HUD paint, so the state that releases it does not have to know
+   * the window exists.
+   */
+  setPinned(v) {
+    const p = !!v;
+    if (p === this.pinned) return;            // called once per HUD paint
+    this.pinned = p;
+    this.closeBtn.style.display = p ? 'none' : '';
+    this.el.classList.toggle('pinned', p);
+  }
+
   setCollapsed(v) { this.collapsed = !!v; this._applyFold(); this._remember(); }
 
   open() {
@@ -389,6 +423,7 @@ class Dialog {
   }
 
   close() {
+    if (this.pinned) return;                  // setPinned
     this.isOpen = false;
     this.el.style.display = 'none';
     this._syncButton();

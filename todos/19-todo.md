@@ -352,13 +352,20 @@ outrank the pattern-editor six below.
       worth knowing when they are moved. **One of the two is answered:** the
       `sew` subfolder's six numbers moved into the dialog that `2. sew / stop
       the seams [W]` opens on 2026-11-29
-      ([sew-dialog-spec.md](sew-dialog-spec.md)), so the panel reads 70 rows
-      and *sewing by hand* is `select` and `move the selection` — still a
-      section, and now a section named after the one thing it does not do.
+      ([sew-dialog-spec.md](sew-dialog-spec.md)), so the panel read 70 rows
+      and *sewing by hand* was `select` and `move the selection` — a section
+      named after the one thing it did not do. **And then both of the two are
+      answered**, later the same day: those two subfolders moved into the
+      window `1. lay the pieces out [J]` opens, which emptied the folder and
+      ended the section ([arrange-dialog-spec.md](arrange-dialog-spec.md)).
+      The panel reads **43 rows over six sections** — pattern, try a pattern
+      on, flare and gathers, the drape, the cutting table, view — so *try a
+      pattern on* is the orphaned folder still standing.
 
-      *Do:* move them, newest-pressed first — *the cutting table* and *sewing
-      by hand* are the two that want to be open beside the garment at once,
-      which is the case the dialogs were built for. One per commit, and
+      *Do:* move them, newest-pressed first — *the cutting table* is the one
+      left that wants to be open beside the garment at once, which is the case
+      the dialogs were built for, and *sewing by hand* was the other until it
+      became the arranging window on 2026-11-29. One per commit, and
       **group as you go**: `MenuBar.menu` exists now (17-interface.md), so
       *pattern*, *try a pattern on*, *flare and gathers* and *the cutting
       table* want one entry between them rather than four, the same way the

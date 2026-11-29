@@ -91,6 +91,12 @@ The folder is now **named after the one thing it no longer does**, which is
 the same reading [action-menus-spec.md](action-menus-spec.md) §5 took of `try
 a pattern on` and is recorded here in §5 rather than acted on.
 
+> **Superseded the same day**, 2026-11-29: the user asked for these two
+> subfolders to move into a window that `1. lay the pieces out [J]` opens,
+> which empties the folder and ends the section
+> ([arrange-dialog-spec.md](arrange-dialog-spec.md)). Left as written, because
+> it is the record of what was decided here.
+
 ## 4. The documents this contradicts, corrected in the same turn (rule 10)
 
 - `docs/17-interface.md`: the `actions ▾` row of the bar table had six
@@ -113,6 +119,9 @@ a pattern on` and is recorded here in §5 rather than acted on.
   The honest shapes are a rename to what it does (`select and place the
   pieces`) or two dialogs on the bar; both are the panel migration's work,
   which [19-todo.md](19-todo.md) owns, and neither was asked for.
+  **Answered 2026-11-29**, and by neither shape: both subfolders moved into
+  one window opened by the action that makes them useful, and the folder is
+  gone ([arrange-dialog-spec.md](arrange-dialog-spec.md)).
 - **`params.stitchColour` and `params.weldTolCm` are read outside the
   sewing.** `weldTolCm` is what `finishAssembly` welds within and what the
   seam report calls closed, and `stitchColour` colours the stitch lines

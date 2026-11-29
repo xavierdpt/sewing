@@ -469,16 +469,24 @@ The risk was concentrated in one number, so it went first.
 
 ## 9 — Using it
 
-**J** lays the pieces out, all selected. Then:
+**J** lays the pieces out, all selected, **and opens the `select and move
+the pieces` window** — the two folders that were the panel's `sewing by hand`
+section until 2026-11-29, now laid out in two columns and opened by the action
+that makes them do anything ([arrange-dialog-spec.md](../todos/arrange-dialog-spec.md)).
+It has no entry on the menubar and no `×` while there are pieces that can be
+moved or selected: it collapses to its title bar instead, and it is closable
+again once **X** has welded. The keys for the commonest of its rows,
+and the gestures that do the same thing:
 
 | | |
 |---|---|
 | click / shift-click / ctrl-click | select, add, remove |
-| **A** / **N** / **G** | all, none, grow to whatever shares a seam |
+| **A** / **N** | all, none. **G** (grow to whatever shares a seam) was removed on 2026-11-29, button and key: one press did not select the next piece along but as much of the garment as the stitch order reached ([arrange-dialog-todo.md](../todos/arrange-dialog-todo.md) items 5 and 6). Shift-click the next piece instead |
 | arrow keys | around the body, up and down (shift for the radius) |
 | `[` `]` and `;` `'` | spin, tilt |
 | **M** / **F** / **0** | mirror, flip, reset to the placement hints |
 | drag / shift-drag / alt-drag | the same as the buttons, by hand |
+| the window's two folders | `select` (4 buttons) and `move the selection` (the two steps, the six ± pairs and the seven placements) |
 | **W** | start sewing the seams between the selected pieces — **or stop where they have got to**. Also the `sew the seams` dialog's own button, on `actions ▾` (todos/sew-dialog-spec.md) |
 | **X** | weld what closed, and hand the drape to the side-car |
 

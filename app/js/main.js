@@ -939,6 +939,10 @@ function startAssembly() {
     // Nothing moves until you say so. The pieces are laid out where the
     // placement hints put them; move them wherever you want them first.
     playing = false;
+    // The window that moves them. The action opens it: this is the one path
+    // the menu entry and J share, and nothing on the bar lists it
+    // (todos/arrange-dialog-spec.md section 1).
+    arrangeDialog.open();
     const names = pattern.panels.map((p, i) => `${i}:${p.name}`).join('  ');
     const widest = Math.max(...laid.stitches.map((st) => {
       const a = laid.asm.verts[st.a], c = laid.asm.verts[st.b];
@@ -967,7 +971,7 @@ function startAssembly() {
       + '  2. click a piece, then SHIFT-CLICK the one next to it\n'
       + `  3. press W  -- their seam starts closing at ${params.sewSpeedCmPerSec} cm/s.`
       + ' Press W again at any point to stop it where it is.\n'
-      + '  4. read the seam table that prints, then press G to add the next piece'
+      + '  4. read the seam table that prints, then SHIFT-CLICK the next piece'
       + ' along, and W again\n'
       + '  5. press X when you are done -- welds whatever closed, and drops it\n'
       + '\nMoving things: arrow keys (shift = radius), [ ] spin, ; \' tilt,'
@@ -1044,17 +1048,6 @@ function armStitches() {
   }
   if (n > 0 && sim.stitchStrength <= 0) sim.stitchStrength = 1;
   return n;
-}
-
-/** Pieces sharing a seam with the selection: the next step of an assembly. */
-function selectAdjacent() {
-  if (!assembling) return;
-  const sel = new Set(assembling.selected);
-  for (const st of assembling.laid.stitches) {
-    if (sel.has(st.pa)) sel.add(st.pb);
-    if (sel.has(st.pb)) sel.add(st.pa);
-  }
-  setSelection(sel);
 }
 
 /**
@@ -2236,6 +2229,7 @@ function updateHUD(opts = {}) {
   // disagree: they are read from the same variable in the same paint.
   bar.setBrand(loadedName || '(unsaved)');
   syncSewButton();
+  syncArrangeDialog();
   if (table && table.visible) {
     const r = table.report();
     const row = (k, v, c = '') => `<tr><td>${k}</td><td class="${c}">${v}</td></tr>`;
@@ -2959,19 +2953,50 @@ fSkirt.add(params, 'dartScale', 0.5, 4, 0.25)
   .name('test dart size (1 = as drafted)');
 fSkirt.add({ d: cutAsymmetricDarts }, 'd').name('cut asymmetric darts into it');
 
-// ------------------------------------------------- sewing by hand
+// --------------------------------------- select and move the pieces
 
 /**
- * The manual assembly panel: select pieces, move them with buttons, sew only
- * those, and read the seam tension back. See docs/15-manual-sewing.md.
+ * The arranging window: choose the pieces, place them, and then W sews what
+ * is selected. See docs/15-manual-sewing.md.
+ *
+ * It was `sewing by hand -- select, move, sew`, the tallest section of the
+ * panel, and it is a DIALOG opened by the action that makes it useful. The
+ * user, 2026-11-29: *"we want to move the select and move the selection
+ * controls into a modal dialog that appears when running the 'lay the pieces
+ * out. action"*. Every one of these rows is behind `canArrange()`, so they
+ * did nothing at all until `1. lay the pieces out [J]` had put pieces on the
+ * body -- and they stood on screen all day regardless. The folder's other
+ * contents had already left: W and X for the actions menu on 2026-11-28, the
+ * six sewing numbers for the sew dialog on 2026-11-29. This empties it, so
+ * the section goes. todos/arrange-dialog-spec.md.
+ *
+ * `entry: false`: NOTHING on the bar opens this. `startAssembly` does, which
+ * is the one path J and the menu entry share, and the pin below is what makes
+ * that safe -- an unlisted window that could be closed would be a window a
+ * person cannot get back.
  *
  * The buttons are generated from arrange.TRANSFORMS rather than written out,
  * so a new transform is one line in one place and cannot disagree with the
  * gesture that does the same thing.
  */
-const fHand = gui.addFolder('sewing by hand -- select, move, sew');
+const arrangeDialog = dialogGUI({
+  id: 'arrange', entry: false, width: 430,
+  // Where it goes the first time, since nobody opened it: between the HUD on
+  // the left and the panel on the right, at the top, because the cascade the
+  // other dialogs use put a 467 px window at y=436 and ran it off the bottom
+  // of the screen. A window that opens by itself has to land somewhere good.
+  x: Math.max(12, Math.min(520, innerWidth - 430 - 24 - 450)), y: 46,
+  title: 'select and move the pieces',
+  hint: 'choose the pieces laid out on the body and place them, which is what '
+      + 'W then sews',
+});
+const fArrange = arrangeDialog.gui;
 
-const fSel = fHand.addFolder('select');
+// Two columns, not 25 rows: `.btn-grid` is in index.html, with the rest of the
+// dialog CSS, because what it styles is lil-gui's own structure
+// (todos/arrange-dialog-spec.md section 3).
+const fSel = fArrange.addFolder('select');
+fSel.domElement.classList.add('btn-grid');
 fSel.add({ a: () => { if (assembling) setSelection(assembling.pattern.panels.map((_, i) => i)); } },
   'a').name('select all [A]');
 fSel.add({ n: () => setSelection([]) }, 'n').name('select none');
@@ -2980,7 +3005,6 @@ fSel.add({ i: () => {
   setSelection(assembling.pattern.panels
     .map((_, i) => i).filter((i) => !assembling.selected.has(i)));
 } }, 'i').name('invert');
-fSel.add({ g: selectAdjacent }, 'g').name('grow: add whatever shares a seam [G]');
 fSel.add({ s: () => {
   if (!assembling) return;
   // the pieces that are not sewn to anything yet: what is left to do
@@ -2990,9 +3014,12 @@ fSel.add({ s: () => {
   }
   setSelection(assembling.pattern.panels.map((_, i) => i).filter((i) => !done.has(i)));
 } }, 's').name('still unsewn');
-fSel.add({ p: logPlacement }, 'p').name('where are they? (numbers)');
 
-const fMove = fHand.addFolder('move the selection');
+const fMove = fArrange.addFolder('move the selection');
+fMove.domElement.classList.add('btn-grid');
+// The two steps are sliders rather than buttons, so they take the whole row
+// (the .btn-grid rule) -- and they are read by the arrow keys as well as by
+// the twelve buttons below them.
 fMove.add(params, 'stepCm', 0.1, 10, 0.1).name('step, cm');
 fMove.add(params, 'stepDeg', 1, 45, 1).name('step, degrees');
 for (const t of arrange.TRANSFORMS) {
@@ -3000,6 +3027,8 @@ for (const t of arrange.TRANSFORMS) {
     minus: () => nudgeSelection(t.field, -1),
     plus: () => nudgeSelection(t.field, +1),
   };
+  // Minus then plus, which the grid reads as the left and right halves of one
+  // row: six transforms, six rows.
   fMove.add(o, 'minus').name(`${t.label}  −`);
   fMove.add(o, 'plus').name(`${t.label}  +`);
 }
@@ -3016,11 +3045,17 @@ fMove.add({ e: () => selectionAction(arrange.reroll) }, 'e')
   .name('re-roll to hug the body here');
 fMove.add({ r: () => selectionAction(arrange.reset) }, 'r').name('reset to the placement hints');
 
-// The numbers the sewing reads LEFT this panel on 2026-11-29: they are in the
-// `2. sew / stop the seams [W]` dialog on the actions menu now, with the
-// button that starts and stops the pass (todos/sew-dialog-spec.md). What is
-// left here is the selection and the moving, which is the arranging W needs
-// done first.
+/**
+ * Keep the window while there is something in it to do.
+ *
+ * `canArrange()` is the guard every control in it is already behind, so this
+ * is not a second reading of the garment's state -- it is the same one. The
+ * user asked for a window that cannot be closed while there are pieces that
+ * can be moved or selected, and `X` (phase `falling`) and `clearDrop`
+ * (`assembling` null) release it without knowing the window exists, because
+ * both paint the HUD. todos/arrange-dialog-spec.md section 2.
+ */
+function syncArrangeDialog() { arrangeDialog.setPinned(canArrange()); }
 
 const telemetrySessionId = startTelemetry({
   url: params.serverUrl, enabled: params.telemetry,
@@ -3434,12 +3469,28 @@ function selectionAction(fn) {
   reapplyPlacements();
 }
 
-/** What the selected piece's placement is, in numbers. */
+/**
+ * What the selected pieces' placements are, in numbers: one column per piece,
+ * the nine fields of `arrange.describe`.
+ *
+ * It had a button, `where are they? (numbers)` in the `select` folder, until
+ * 2026-11-29. It was the **eleventh** console-only readout and the 2026-11-27
+ * pass missed it, which is why `04-software.md` could say the page had none
+ * left while this one was still there
+ * (todos/console-readouts-spec.md section 2). The user: *"Remove the button,
+ * but keep the feature so that you can use it when investigating things."*
+ *
+ * So it is reached as `__placements()` now, beside `__dbg` and `__sel`, and
+ * it RETURNS the rows as well as logging them -- a `console.table` is what an
+ * instrument driving this page has to monkey-patch to read, which is the
+ * difference between a readout and a thing a script can measure.
+ */
 function logPlacement() {
-  if (!assembling || !assembling.selected.size) return;
-  const ids = [...assembling.selected];
-  console.table(Object.fromEntries(ids.map((i) =>
-    [assembling.pattern.panels[i].name, arrange.describe(assembling.laid.placements[i])])));
+  if (!assembling || !assembling.selected.size) return null;
+  const rows = Object.fromEntries([...assembling.selected].map((i) =>
+    [assembling.pattern.panels[i].name, arrange.describe(assembling.laid.placements[i])]));
+  console.table(rows);
+  return rows;
 }
 
 renderer.domElement.addEventListener('pointerdown', (ev) => {
@@ -3554,7 +3605,6 @@ function arrangeKey(ev) {
   switch (k) {
     case 'a': setSelection(all()); return true;
     case 'n': setSelection([]); return true;
-    case 'g': selectAdjacent(); return true;
     case 'x': finishAssembly(); return true;
     case 'm': selectionAction(arrange.mirror); return true;
     case 'f': selectionAction(arrange.flip); return true;
@@ -3799,6 +3849,9 @@ globalThis.__flushTelemetry = flushTelemetry;
  * ask for the wasm path without clicking through a menu that does not exist.
  * Returns the backend in force, so a caller can check rather than assume. */
 globalThis.__sel = (ids) => setSelection(ids);
+// Where the selected pieces are, as numbers: the measurement that lost its
+// button on 2026-11-29 and kept its caller (`logPlacement`).
+globalThis.__placements = logPlacement;
 // An instrument should ask the page what the form offers, not parse this
 // file for it: the bounds are derived now, not literals (rule 9).
 globalThis.__ranges = () => ({ measurements: MEASUREMENTS.map(([k]) => k),

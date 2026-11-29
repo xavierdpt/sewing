@@ -113,7 +113,10 @@ person at the screen can see.
 
 Seven entries over twelve dialogs and nine commands, read off the running
 page rather than off the source — `(unsaved) · body ▾ · fit · actions ▾ ·
-import / export ▾ · files · cloth · tests ▾`:
+import / export ▾ · files · cloth · tests ▾`. **A thirteenth dialog is on no
+entry at all**: `select and move the pieces` is opened by
+`1. lay the pieces out [J]` as part of laying them out, and nothing on the bar
+lists it ([arrange-dialog-spec.md](../todos/arrange-dialog-spec.md)):
 
 | entry | dialog title | what it holds |
 |---|---|---|
@@ -157,13 +160,19 @@ python3 tools/viewshot.py bar.png --clear-ui-state \
 
 ## Migrating the rest
 
-**Seven sections are still in the single panel** — the shape this document
+**Six sections are still in the single panel** — the shape this document
 opens by calling the problem. (Unchanged by the command menus: they took
 fourteen *buttons* off seven sections on 2026-11-28 and two more on 2026-11-29
 — `draft, sew and hang it [K]` and `put the pieces on the table [T]` — and no
 section. Unchanged, too, by the sew dialog of 2026-11-29, which took the six
-rows of a *subfolder*: `sewing by hand` is still a section of the panel, with
-`select` and `move the selection` in it.) Measured the same way, reading
+rows of a *subfolder*. It was **seven** sections until later that day, when
+`sewing by hand -- select, move, sew` lost its last two subfolders to the
+arranging window and stopped existing: an empty folder is not a section.)
+The reading below is the seven of 2026-11-28, kept because the sentences after
+it are about that hour; the six are `pattern · try a pattern on · flare and
+gathers · the drape · the cutting table · view`, **43 rows**, measured on the
+served container 2026-11-29 against **70** in the same hour before the change.
+Measured the same way, reading
 `.lil-gui.autoPlace > .children > .lil-gui > .title` (the `.root` selector
 also catches the folders *inside* the dialogs, which is how the first reading
 of this counted one too many), 2026-11-28, on the repository copy and on the
@@ -190,9 +199,11 @@ was born on the bar rather than migrated to it: `drape (Cusick)`, added
 2026-11-28: `shell (step two)` and `explicit joining`, which drove the
 standard-triangle library ([tile-library-spec.md](../todos/tile-library-spec.md)).
 `covers`, `ease`, `vLo` and `vHi` moved out of the first into `pattern`,
-which is what they always drove. So: twelve dialogs, seven sections still in
+which is what they always drove. So: thirteen dialogs, six sections still in
 the panel, and the count fell for a reason this document had not anticipated —
-a section can also stop existing.
+a section can also stop existing. It has now happened twice, and the second
+time was not a deletion: `sewing by hand` ended because everything in it had
+moved somewhere better.
 
 `fit` is the first section to move as a **straight substitution**: it has no
 subfolders to become menu entries the way `body`'s five did, and `fFit` is
@@ -360,6 +371,52 @@ selection`.
 [sew-dialog-spec.md](../todos/sew-dialog-spec.md), driven entry-click,
 button-click and `w` key in
 [sew-dialog-todo.md](../todos/sew-dialog-todo.md) item 2.
+
+**And later the same day the section that had held them stopped existing.**
+The user: *"we want to move the select and move the selection controls into a
+modal dialog that appears when running the 'lay the pieces out' action"*, then
+*"Do the action and open the window as part of running"*, and *"The window
+cannot be closed while there are pieces that can be moved or selected, but can
+be collapsed"*. So this is the opposite shape to the sew dialog, and the
+difference is what the entry is for: **`1. lay the pieces out [J]` stays a
+command**, because it takes no arguments, and the window it opens holds what
+is done *afterwards*. Three things are new, and each is measured on the served
+container ([arrange-dialog-todo.md](../todos/arrange-dialog-todo.md) item 2):
+
+* **A dialog on no entry.** `MenuBar.dialog({ entry: false })`: nothing on the
+  bar opens `select and move the pieces`, and `startAssembly` does — the one
+  path the menu entry and the `J` key already share. It opened at `520,46`,
+  857 px tall, by a real click on the entry and again by a dispatched
+  `keydown`.
+* **A dialog that refuses to close.** `Dialog.setPinned` removes the `×`
+  rather than disabling it, and `close()` returns early; `syncArrangeDialog`
+  pushes `canArrange()` from `updateHUD`, beside `syncSewButton`, so `X` and
+  `clearDrop` release the pin without knowing the window exists. Clicked while
+  pinned, it stayed `block`; folded, it went to 37 px and back to 857; after
+  `W` and `X` had welded, the `×` returned and closed it.
+* **Buttons in a grid.** `.btn-grid` in `index.html` puts a folder's function
+  controllers in two columns of 210.5 px and gives every other controller the
+  whole row, since lil-gui moves a button's `.name` *inside* the button and
+  leaves no label column to keep aligned. 27 rows in single file would be
+  about 1 400 px; the window is 857, with both folders open. **25 rows by the end of
+  that day**: `where are they? (numbers)` turned out to be an eleventh
+  console-only readout and the user had it removed
+  ([console-readouts-todo.md](../todos/console-readouts-todo.md) item 5), and
+  `grow: add whatever shares a seam [G]` went the same way once what it
+  actually selects had been measured
+  ([arrange-dialog-todo.md](../todos/arrange-dialog-todo.md) item 5). The
+  window is still 857 px either way, because a grid row is as tall as its
+  taller cell and both rows had a neighbour. **Two of the window's 27 rows
+  were removed within hours of a person reading them**, which is the argument
+  for the window and against the panel in one line: a row nobody can find is a
+  row nobody questions.
+
+The panel fell from **70 rows to 43**, both read off the served container in
+the same hour, and lost a section: `sewing by hand -- select, move, sew` is
+gone, which answers §5 of
+[sew-dialog-spec.md](../todos/sew-dialog-spec.md) and the `sewing by hand` half
+of §5 of [action-menus-spec.md](../todos/action-menus-spec.md).
+[arrange-dialog-spec.md](../todos/arrange-dialog-spec.md).
 
 That work also closed the first of the two labels this section used to list:
 

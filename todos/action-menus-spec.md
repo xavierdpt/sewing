@@ -182,7 +182,10 @@ That open item is marked done against this pair, not renumbered.
   the user asked for the sewing parameters to move into the sew action, and
   they are the dialog that entry now opens
   ([sew-dialog-spec.md](sew-dialog-spec.md)). What that spec names in turn is
-  the section itself, which keeps a name for an action it no longer performs.
+  the section itself, which keeps a name for an action it no longer performs —
+  **answered later the same day**, when `select` and `move the selection` left
+  for the window `1. lay the pieces out [J]` opens and the section stopped
+  existing ([arrange-dialog-spec.md](arrange-dialog-spec.md)).
 - **`exportPattern` is three labels for one function**: `export pattern SVG`,
   `print the pattern` and `print the pattern SVG` all called it. One label
   survives, which is the point of this work; the variance is noted because it

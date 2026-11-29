@@ -16,6 +16,43 @@ or renumbered.
 console-only readouts too."* The spec's §1 answers the question that came
 with it — why there are so many — and §2 corrects the count to **ten**.
 
+- [x] **5. The eleventh. DONE 2026-11-29.** From the user, who asked what
+      `where are they? (numbers)` did and then: *"Remove the button, but keep
+      the feature so that you can use it when investigating things."*
+
+      It was console-only — `logPlacement` prints one `console.table` of
+      `arrange.describe` per selected piece and changes nothing on screen —
+      and item 1's classification missed it, in the same `select` folder that
+      lost `seam report: tension and gaps`. It surfaced because the folder had
+      just moved into the arranging window
+      ([arrange-dialog-spec.md](arrange-dialog-spec.md)) and a person read the
+      row and asked.
+
+      The row is gone from `fSel`; `logPlacement` stays, **returns** its rows
+      as well as logging them, and is `globalThis.__placements` beside `__dbg`
+      and `__sel`. Returning them is the point of "keep the feature": reading
+      this measurement headlessly meant monkey-patching `console.table`, which
+      is how it was read in the first place.
+
+      **Driven on the served page** after a rebuild (rule 12): the arranging
+      window reads **26 rows** (`select` 5, `move the selection` 21), no
+      button anywhere in the page matches `where are they`, and
+      `__placements()` returned `SKIRT-01: around the body 44 deg, height
+      -0.0 cm, out from the axis 23.4 cm, rolled onto radius 23.4 cm, spin /
+      tilt / swing 0 deg, face down no, on the cylinder rolled`. The window
+      is still 857 px: the row it lost shared a grid row with `still unsewn`.
+
+      `node test/run.mjs`: `ALL CHECKS PASSED`, **304 pass / 0 fail**, exit 0
+      (the spec's §4 criterion 4 says 306, which was the suite's size on
+      2026-11-27; it is 304 since the tile library went, and that is the
+      figure `CLAUDE.md` carries).
+
+      `04-software.md`'s *"No control in the page answers into the console any
+      more"* said **thirteen** and was wrong for two days; it reads fourteen,
+      names the eleventh and says where the measurement went. The spec's §2
+      and §4 record the miss rather than quietly re-counting. Tree node **15**
+      and node **34** likewise.
+
 - [x] **1. Classify every GUI row that logs. DONE 2026-11-27.**
       Before deleting anything: a `grep` for `console.table` cannot tell a
       readout from a handler that does real work and logs what it did, and

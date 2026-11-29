@@ -123,6 +123,34 @@
   .dlg-body .lil-gui.root > .title { display: none; }
   .dlg-body .lil-gui > .children { border: 0; }
 
+  /* A folder whose buttons are laid out in a GRID rather than in single file.
+     25 controls one per row is taller than the viewport, which is the fault
+     this whole migration is about, reappearing inside one window
+     (todos/arrange-dialog-spec.md section 3).
+
+     lil-gui's function controller puts its `.name` INSIDE the button, so the
+     button is the whole cell and there is no label column to keep aligned --
+     which is what makes two columns of buttons read. Anything that is not a
+     function controller is a slider with a number field beside it, and half a
+     dialog is not enough for one, so it takes the row. */
+  .btn-grid > .children {
+    display: grid; grid-template-columns: 1fr 1fr; align-items: stretch;
+    column-gap: var(--spacing);
+  }
+  .btn-grid > .children > .controller { grid-column: 1 / -1; }
+  .btn-grid > .children > .controller.function { grid-column: auto; }
+  /* The label WRAPS: `mirror across the centre front` does not fit half
+     of 430 px on one line, and a clipped button says the wrong thing. The
+     grid's rows take their height from the tallest cell, so a two-line label
+     costs two lines once rather than twice. */
+  .btn-grid .controller.function > .widget > button {
+    white-space: normal; height: auto; min-height: var(--widget-height);
+    line-height: 1.2; padding: 3px 6px; font-size: 16px; text-align: center;
+  }
+  .btn-grid .controller.function > .widget > button > .name {
+    width: auto; height: auto; line-height: inherit; padding: 0; overflow: visible;
+  }
+
   /* the autoplaced panel starts below the bar */
   .lil-gui.autoPlace { top: var(--bar-h); max-height: calc(100vh - var(--bar-h)); }
 

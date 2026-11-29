@@ -277,8 +277,10 @@ against the handler and corrected with the actions menu
 and the agreement was driven, not read. **`K` and `T` are entries on the
 actions menu as well as keys** — `draft, sew and hang it [K]` and `put the
 pieces on the table [T]`, moved there from the panel on 2026-11-29 — which
-leaves `space`, `U`, `D`, `A` and `C` as the keys whose only control is still
-a row in the panel. **`W` has a button of its own as well**, in the `sew the
+leaves `space`, `U`, `D` and `C` as the keys whose only control is still
+a row in the panel — `A` left it on 2026-11-29 with the rest of `select` and
+`move the selection`, for the window `J` opens
+([arrange-dialog-spec.md](../todos/arrange-dialog-spec.md)). **`W` has a button of its own as well**, in the `sew the
 seams` dialog that the actions menu's `2. sew / stop the seams [W]` entry
 opens, beside the six numbers the pass reads
 ([sew-dialog-spec.md](../todos/sew-dialog-spec.md)):
@@ -305,10 +307,14 @@ assembly. The key is hard-coded to 20 sweeps, so it also ignores `iters`, which
 the panel's own `relax` button honours.
 
 **While pieces are laid out for arranging, a different map is in force** and takes
-the key first (`arrangeKey`): `A` select all · `N` select none · `G` select adjacent ·
+the key first (`arrangeKey`) — and since 2026-11-29 the window `J` opens,
+`select and move the pieces`, holds the same operations as buttons: `A` select all · `N` select none ·
 `M` mirror · `F` flip · `0` reset · `X` finish and weld · arrows nudge ·
-`[` `]` spin · `;` `'` tilt, with `shift` ×5 and `alt` ×0.2. So `A` and `G` mean
-one thing on the table and another off it.
+`[` `]` spin · `;` `'` tilt, with `shift` ×5 and `alt` ×0.2. So `A` means
+one thing on the table and another off it. **`G` was `select adjacent` and is
+gone, key and all**, on 2026-11-29: what one press really selected was not the
+next piece along ([arrange-dialog-todo.md](../todos/arrange-dialog-todo.md)
+items 5 and 6). It is now bound to nothing, in either map.
 
 The controls live in a menubar of floating dialogs and, still, one lil-gui panel —
 [17-interface.md](17-interface.md), which also carries how much of that migration is
@@ -317,17 +323,28 @@ asymmetry fields, the poses and the limbs are five dialogs under a `body ▾` me
 ([body-dialog-spec.md](../todos/body-dialog-spec.md)). `fit (static, no physics)`
 followed on 2026-11-28, as a single `fit` entry rather than a menu, since it has no
 subfolders ([fit-dialog-spec.md](../todos/fit-dialog-spec.md)); the bar reads
-`(unsaved) · body ▾ · fit · files · cloth · tests ▾` and seven sections are left in
-the panel. The panel still exposes ease and every solver weight. `asm`, `sim`, `garment`, `torso`, `params`,
+`(unsaved) · body ▾ · fit · actions ▾ · import / export ▾ · files · cloth · tests ▾`
+and **six sections are left in the panel**, 43 rows, since `sewing by hand`
+emptied into the sew dialog and the arranging window on 2026-11-29. One dialog
+is on no entry at all: the arranging window, which `J` opens. The panel still exposes ease and every solver weight. `asm`, `sim`, `garment`, `torso`, `params`,
 `relax` and `buildGridShell` are on `globalThis` for console work — `asm`, `sim` and
-`garment` through getters, so they are live rather than a snapshot. `quantize`,
+`garment` through getters, so they are live rather than a snapshot — beside the
+`__`-prefixed helpers a script drives the page with: `__pump`, `__dbg`, `__sel`,
+`__ranges`, `__flushTelemetry` and, since 2026-11-29, `__placements()`, which
+returns where the selected pieces are. `quantize`,
 `settle` and `LIBRARY` were there until 2026-11-28 and went with the tile library.
 
-**No control in the page answers into the console any more.** Thirteen did — ten of
-them rows whose whole effect was a `console.table`, plus the body's three — and all
+**No control in the page answers into the console any more.** Fourteen did — eleven of
+them rows whose whole effect was a `console.table`, plus the body's three — and
 thirteen were removed on 2026-11-27 at the user's instruction
 ([console-readouts-spec.md](../todos/console-readouts-spec.md) and
-[measure-button-spec.md](../todos/measure-button-spec.md)). The measurements behind
+[measure-button-spec.md](../todos/measure-button-spec.md)). **The eleventh was found on
+2026-11-29**, when the user asked what `where are they? (numbers)` did: it was in
+`sewing by hand`'s `select` folder, the 2026-11-27 pass had missed it, and this
+sentence was wrong for two days. The user: *"Remove the button, but keep the feature
+so that you can use it when investigating things"* — so the row is gone and the
+measurement is `__placements()` ([console-readouts-todo.md](../todos/console-readouts-todo.md)
+item 5). The measurements behind
 them all remain and are reached from `tools/` or from the console directly; what went
 is the button that looked like it did nothing. A handler that does real work and
 logs what it did — `true the darts`, `replay these edits onto this body`, the weld

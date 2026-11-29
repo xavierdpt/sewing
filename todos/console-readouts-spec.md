@@ -55,6 +55,18 @@ and log as a side effect. Classified by reading each handler, 2026-11-27:
 | 3044 | `list the edits` | cutting table | `table.command('edits')` → `editList` (`table.js:418`) |
 | 3098 | `log worst seams` | view | `worstEdges(asm, 15)` |
 
+**An eleventh, found 2026-11-29:** `where are they? (numbers)` in `sewing by
+hand`'s `select` folder (`logPlacement` → `arrange.describe`), console-only by
+the same test and missed by this classification — it is in the folder that
+*did* lose `seam report: tension and gaps`, two rows above it. It came to
+light because the user asked what it did, after the folder had moved into the
+arranging window ([arrange-dialog-spec.md](arrange-dialog-spec.md)). The user:
+*"Remove the button, but keep the feature so that you can use it when
+investigating things."* Removed, and `logPlacement` is `globalThis.__placements`
+now — and **returns** its rows as well as logging them, since a `console.table`
+is something an instrument driving the page has to monkey-patch to read.
+[console-readouts-todo.md](console-readouts-todo.md) item 5.
+
 **They stay — the log is a side effect of real work (3):** `true the darts`
 (23026, mutates through `command('true-darts')`), `replay these edits onto
 this body` (3051, drafts, replays and shows), and every `console.*` inside a
@@ -88,6 +100,11 @@ non-GUI function (the weld report, the dart cut, telemetry).
 4. `node test/run.mjs` is **306 pass / 0 fail**.
 5. Any document that tells a reader to press one of them is corrected in the
    same turn (rule 10), and the knowledge tree is checked for the same.
+
+Criterion 1 held for ten rows and was **false for an eleventh** from
+2026-11-27 to 2026-11-29: a classification by reading is still a classification
+by reading, and the one row it missed was reported by a person asking what a
+button did. Met again by item 5.
 
 **All five met, 2026-11-27**, by [console-readouts-todo.md](console-readouts-todo.md)
 items 1-4: criteria 1-3 by items 1 and 2 (the ten gone, the three receipts
