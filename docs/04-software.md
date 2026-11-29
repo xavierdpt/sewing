@@ -91,7 +91,8 @@ app/
     arrange.js          STORED RIGID PLACEMENTS: the transform buttons
     clearance.js        how far the cloth is from the skin, everywhere
     drapejob.js         builds a side-car job; shared with node
-    remote.js           posts the garment to the side-car
+    remote.js           posts the garment to the side-car; drapeRemote is
+                        UNUSED by the page since 2026-10-16 (16-solvers.md s4)
     telemetry.js        what the viewer tells the side-car about itself
     wasmcloth.js        src/sewcloth compiled to wasm, driven from the page
     wasmcloth.test.mjs  its own checks

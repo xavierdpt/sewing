@@ -208,10 +208,20 @@ and the hinge solve move into `src/sewcloth` ([19-todo.md](../todos/19-todo.md))
 ## 4 — The transport
 
 `sim/server.py` is a standard-library HTTP service. `POST /drape` takes a mesh
-and returns a mesh; `GET /health` says which backends can run. The viewer
-posts to it on **X** (`app/js/remote.js`) and the local fall keeps playing
-underneath, so nothing blocks: you watch the preview drop, and a minute later
-it is replaced by the real thing.
+and returns a mesh; `GET /health` says which backends can run.
+
+**The viewer no longer posts a garment to it.** Corrected 2026-11-29: this
+section still said the viewer posts on **X**, which was true until the switch
+was removed (§3b). **X** calls `finishAssembly` and then `sendToWasm`
+(`app/js/main.js`, `case 'x'`), there is no `sendToSidecar` and no backend
+switch, and the only thing the page still sends to `sim/server.py` is
+telemetry (`app/js/telemetry.js`, over `params.serverUrl`, which is
+`remote.js`'s `DEFAULT_URL`). `drapeRemote` in `app/js/remote.js` is still
+exported and **is called by nothing in `app/`**: the side-car is reached by
+`sim/drape.mjs` and the instruments instead. How it read before: the post went
+out on X and the local fall kept playing underneath, so nothing blocked --
+you watched the preview drop, and a minute later it was replaced by the real
+thing.
 
 `app/js/drapejob.js` builds the job and is imported by the browser client
 *and* the node driver (`sim/drape.mjs`), so a drape from the viewer and the

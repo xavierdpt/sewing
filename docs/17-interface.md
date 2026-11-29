@@ -171,8 +171,13 @@ served container, which returned the same seven:
 
 > pattern · try a pattern on ·
 > flare and gathers -- pattern pieces assembled ·
-> sewing by hand -- select, move, sew · the drape -- in this page, in wasm ·
+> sewing by hand -- select, move, sew · the drape -- how the cloth falls ·
 > the cutting table -- edit the pieces · view
+
+The drape section read `the drape -- in this page, in wasm` when that reading
+was taken and was renamed on 2026-11-29: the person at `localhost:8777` is
+told what the section does, and which solver runs it stays in the comment
+above the folder and in [16-solvers.md](16-solvers.md) §3b.
 
 So **6 of the 15 original sections have moved** — the two drop tests, the
 cloth they share, save/load, which is the testing corner, and then the first

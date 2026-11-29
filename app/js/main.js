@@ -3039,10 +3039,10 @@ const telemetrySessionId = startTelemetry({
  * Blender is still reachable, from the instruments and not from here:
  * `node tools/trace.mjs --sidecar`.
  */
-const fSide = gui.addFolder('the drape -- in this page, in wasm');
-fSide.add(params, 'drapeSeconds', 1, 20, 1).name('seconds of drape to solve');
-fSide.add({ d: () => sendToWasm() }, 'd').name('re-drape what is on screen now');
-fSide.add(params, 'bodyInsetCm', 0, 0.2, 0.01)
+const fDrape = gui.addFolder('the drape -- how the cloth falls');
+fDrape.add(params, 'drapeSeconds', 1, 20, 1).name('seconds of drape to solve');
+fDrape.add({ d: () => sendToWasm() }, 'd').name('re-drape what is on screen now');
+fDrape.add(params, 'bodyInsetCm', 0, 0.2, 0.01)
   .name('draw the body inset by, cm (cloth half-thickness)')
   .onChange(buildBodyMesh);
 
