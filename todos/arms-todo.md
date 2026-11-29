@@ -22,6 +22,40 @@ bent, and the shoulders able to shrug. The spec's §1 is what exists, §2 the fi
 targets, §4 the missing parameters and §7 the seven questions only the user can
 settle.
 
+- [x] **2. An instrument for the shoulder and the arm root. DONE 2026-11-29**,
+      scoped to the one thing the spec had left unmeasured. `tools/arms.mjs`:
+      the joint centre per pose, its distance to the shoulder-ring point at its
+      own height and side, how far it sits under the nearest surface, and a
+      sweep of the two fields it ignores. **Nothing existing was touched** — one
+      new file under `tools/`, imported by nothing.
+
+      Deliberately narrower than this item's original description: the armscye
+      circumference is already printed by `tools/poses.mjs`, and the capsule
+      endpoints answer no open question yet. Spec §1.4 holds the table.
+
+      **The claim held, and was worse than written.** The joint is at
+      `(-18.40, 34.50, 0.00)` in all eleven poses; `rotation` 0 → 20° moves the
+      shoulder surface 6.32 cm and the joint 0.00 cm, about 1.6 cm per 5°,
+      linearly. Two things reading the source had missed: the worst shipped pose
+      is **Slouched at 5.12 cm**, not *Reach across* at 2.87, and its cause is
+      **`posture`** — a third field §1.4 had not named; and in both of those
+      poses the joint ends up **outside the body**, by 1.23 cm and 0.03 cm, so
+      the arm is rooted in air rather than merely misplaced.
+
+      **One column was not taken as a result.** The `lateralShift` sweep reports
+      the surface moving 1.09 / 4.52 / 10.91 / 14.07 cm for shifts of 2 / 4 / 6 /
+      8 cm — larger than the field itself and not linear, where the field's own
+      profile is near zero at shoulder height. That looks like the generator
+      re-solving rather than a displacement, which is
+      `todos/body-measurements-spec.md` §2's fault in another field. Recorded in
+      the spec as a question. **Not chased**, because it belongs to that pair,
+      not this one.
+
+      **Nothing was fixed.** `shoulderJoints()` is untouched: a fix changes the
+      armscye, which changes every pattern drafted over it, and the baseline for
+      judging it now exists where before it did not. Gate run because a new file
+      under `tools/` is still code: see the commit.
+
 - [x] **4. Record the swept-rings option, the shoulder treatments, the joint
       inference, and the lower body as future scope. DONE 2026-11-29.** Spec
       **§7b** and **§7c**, both as options and forward scope rather than

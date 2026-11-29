@@ -81,15 +81,38 @@ too"* is therefore **absent, not broken** — there is no code path it could tak
 
 ### 1.4 Two things read from the source that do not fit, and are not changed (rule 10)
 
-- **The arm root ignores the torso's own deformations.** `point()` twists the
-  surface by `rotation` (`body.js:885`) and shifts it by `lateralShift`
-  (`body.js:880`), and `shoulderJoints()` reads neither: the joint sits at
-  `z = 0` and `x = ±(backWidth·1.12/2 − 1.2)` whatever the torso has done. The
-  pose *Reach across* sets `rotation: 9` (`body.js:68`), so in that pose the
-  shoulder surface turns and the arm root does not follow it. Read from the
-  source, 2026-11-29; **not measured** — no instrument reports the gap between
-  the joint centre and the surface under it, and that is the todo's first
-  measurement, not a claim made here.
+- **The arm root ignores the torso's own deformations. Measured 2026-11-29**,
+  `node tools/arms.mjs` (todo item 2). `point()` twists the surface by
+  `rotation` (`body.js:885`) and shifts it by `lateralShift` (`body.js:880`),
+  and `shoulderJoints()` reads neither: the joint sits at `z = 0` and
+  `x = ±(backWidth·1.12/2 − 1.2)` whatever the torso has done. At rest the
+  joint sits **0.13 cm** from the shoulder-ring point at its own height and
+  side, which is the designed offset and is small. Then:
+
+  | | joint moved | shoulder surface moved | joint-to-surface |
+  |---|---|---|---|
+  | `rotation` 0 → 20° | **0.00 cm** | 6.32 cm | 0.13 → **6.28 cm** |
+  | pose *Reach across* (`rotation: 9`) | 0.00 cm | — | 0.13 → **2.87 cm** |
+  | pose *Slouched* (`posture: Round Shoulders`) | 0.00 cm | — | 0.13 → **5.12 cm** |
+
+  The joint's coordinates are `(-18.40, 34.50, 0.00)` in **all eleven poses**.
+  `rotation` costs about **1.6 cm per 5°**, linearly.
+
+  Two things the measurement added that reading the source had not. **The worst
+  case in the shipped pose list is *Slouched*, not *Reach across***, and its
+  cause is `posture`, which this entry had not named: *Round Shoulders*
+  displaces the upper torso and the joint stays behind by 5.12 cm. And in both
+  *Slouched* and *Reach across* the joint ends up **outside the body** — 1.23 cm
+  and 0.03 cm beyond the nearest surface — so the arm is not merely misplaced,
+  it is rooted in air.
+
+  **One column is not yet a finding.** The `lateralShift` sweep reports the
+  shoulder surface moving 1.09, 4.52, 10.91 and 14.07 cm for shifts of 2, 4, 6
+  and 8 cm — more than the field's own magnitude and not linear, where the field
+  is applied with a `sin(π·y/shoulderHeight)` profile that is near zero at
+  shoulder height. That is the signature of the generator re-solving rather than
+  of a displacement, which is the fault `todos/body-measurements-spec.md` §2
+  documents in another field. It is recorded as a question, not as a result.
 - **`upperArmGirth` bypasses the derived ranges.** Every other girth gets its
   bounds from `measurementRanges()` (`body.js:287`), derived from `SIZE_CHART`.
   `upperArmGirth` is not in the `MEASUREMENTS` table (`main.js:2508`) and not in
