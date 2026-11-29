@@ -75,8 +75,13 @@ That is the whole of it. From that one line:
 Three levels, in increasing order of commitment:
 
 1. **Parametrically**, in the viewer: panels, hem or circle fraction, length,
-   gather, waist ease, mesh resolution. **K** re-drafts, re-sews and re-hangs it.
-   This is the level at which most pattern decisions actually live.
+   gather, waist ease, mesh resolution. Those six are the `the pattern` section
+   of the **`flare and gathers`** dialog, on the menubar's **`patterns`** menu
+   since 2026-11-29 — they were a folder on the right-hand panel until then
+   ([patterns-menu-spec.md](../todos/patterns-menu-spec.md)). **K** re-drafts,
+   re-sews and re-hangs it; the dialog's own button drafts and lays the pieces
+   out, which is what `[J]` does. This is the level at which most pattern
+   decisions actually live.
 2. **As a file.** The pattern JSON is the artifact; the SVG is a view of it. Edit
    the JSON — move points, change a seam, delete a panel — import it, and it
    sews and drapes. The format is in docs/09-pattern.md section 11.

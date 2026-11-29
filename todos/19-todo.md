@@ -369,10 +369,27 @@ outrank the pattern-editor six below.
       controls a dropdown on the strip — all three on screen only while there
       are pieces on the table
       ([cutting-table-dialog-spec.md](cutting-table-dialog-spec.md)). The
-      panel reads **30 rows over five sections**: pattern, try a pattern on,
-      flare and gathers, the drape, view. So the recommendation below is spent
-      — what is left is three garment-making folders and *view*, and *try a
-      pattern on* is still the orphan.
+      panel reads **21 rows over five sections** since later that day, when
+      *flare and gathers* became a dialog on a new **`patterns`** menu and the
+      four rows its press does not read stayed behind as *loose ends --
+      waistband, sewing time, asym darts*
+      ([patterns-menu-spec.md](patterns-menu-spec.md)): pattern, try a pattern
+      on, loose ends, the drape, view — **30 rows** before that. So the
+      recommendation below is spent — what is left is two garment-making
+      folders, the loose ends and *view*, and *try a pattern on* is still the
+      orphan.
+
+      **The `patterns` menu is the grouping the paragraph below asked for, and
+      it is finished.** It was written as one entry over *pattern*, *try a
+      pattern on*, *flare and gathers* and *the cutting table*; the cutting
+      table became a toolbar instead, and the menu that exists is named for
+      what its dialogs **make**. It took *flare and gathers* and then, later
+      the same day, *pattern* and *try a pattern on* together as `band and
+      gores` ([pattern-dialog-spec.md](pattern-dialog-spec.md)) — the orphan
+      folder being the arguments of the press the dialog ends with. **The panel
+      is down to three sections and 12 rows**, and not one of them is used to
+      make a garment: `loose ends`, `the drape`, `view`. This item's
+      garment-making half is done.
 
       *Do:* move them, newest-pressed first — *the cutting table* was the one
       left that wants to be open beside the garment at once, which is the case

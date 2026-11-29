@@ -111,17 +111,43 @@ person at the screen can see.
 
 ## What is on the bar so far
 
-Seven entries over twelve dialogs and nine commands, read off the running
-page rather than off the source — `(unsaved) · body ▾ · fit · actions ▾ ·
-import / export ▾ · files · cloth · tests ▾`. **A thirteenth dialog is on no
-entry at all**: `select and move the pieces` is opened by
-`1. lay the pieces out [J]` as part of laying them out, and nothing on the bar
-lists it ([arrange-dialog-spec.md](../todos/arrange-dialog-spec.md)):
+Eight entries over **fifteen dialogs** and nine commands, read off the running
+page rather than off the source — `(unsaved) · body ▾ · fit · patterns ▾ ·
+actions ▾ · import / export ▾ · files · cloth · tests ▾`. **Three more dialogs
+are on no bar entry at all**, so the page holds eighteen: `select and move the
+pieces`, opened by `1. lay the pieces out [J]` as part of laying them out, and
+the cutting table's tool window, both `entry: false` and pinned
+([arrange-dialog-spec.md](../todos/arrange-dialog-spec.md)), and `allowance and
+grain`, which hangs off the toolbar's own dropdown rather than the bar
+([cutting-table-dialog-spec.md](../todos/cutting-table-dialog-spec.md)). The
+counts are `document.querySelectorAll('.dlg').length` against the entries of
+every open popup, measured on the served container 2026-11-29; this paragraph
+had said twelve and then fourteen, each time counting only what one reading
+happened to reach.
+
+`patterns ▾` arrived on 2026-11-29 and is the first entry named for **what its
+dialogs make** rather than for what they do to the screen. It holds **both of
+the project's pattern producers**, added the same day: `flare and gathers`, the
+flared circle skirt ([patterns-menu-spec.md](../todos/patterns-menu-spec.md)),
+and `band and gores`, which drafts over a band of the body
+([pattern-dialog-spec.md](../todos/pattern-dialog-spec.md)). Each is the
+producer's arguments grouped into sections and then the press that uses them,
+and in each case the press is the function an `actions` entry already runs —
+`startAssembly` for the skirt, `tryOnCurrent` for the band — so the entry and
+the button are one path, not two. The second entry is not labelled `pattern`:
+on a menu called `patterns` that says nothing, and what distinguishes the two
+is the band and the gores.
+
+Both dialogs left rows behind, and the rule was the same each time: a row moves
+if **the press reads it**. The ones that stayed are read by other presses whose
+own windows do not exist — `[X]`'s waistband, the SVG export's allowance and
+fabric width — and they are the panel's last section:
 
 | entry | dialog title | what it holds |
 |---|---|---|
 | **body ▾** | *a menu* | → **size and units** (the size chart, the unit, `reframe the view`), **measurements** (titled `measurements (cm)`, 17 sliders + the nested breadth-and-depth 4), **shape**, **asymmetry**, **arms, legs and poses** |
 | **fit** | fit (static, no physics) | the static fit onto the body: nine rows, `relax` and the eight numbers it reads ([fit-dialog-spec.md](../todos/fit-dialog-spec.md)) |
+| **patterns ▾** | *a menu of producers* | → **flare and gathers** (the flared circle skirt: `the pattern` 6 rows, `the test darts` 2, `laying out` 1, then `lay the pieces out [J]`, which is `startAssembly` itself) ([patterns-menu-spec.md](../todos/patterns-menu-spec.md)), **band and gores** (the band drafter: `the band` 4 rows, `the mesh` 2, `trying it on` 2, then `re-draft for this body` and `try the current pattern on`, which is `tryOnCurrent` itself) ([pattern-dialog-spec.md](../todos/pattern-dialog-spec.md)) |
 | **actions ▾** | *five commands and one dialog* | → `try the current pattern on`, `draft, sew and hang it [K]`, `put the pieces on the table [T]`, `1. lay the pieces out [J]`, `2. sew / stop the seams [W]` — a **dialog**, titled `sew the seams`: the start/stop button and the six numbers the pass reads ([sew-dialog-spec.md](../todos/sew-dialog-spec.md)) — `3. weld what closed, and drop [X]` ([action-menus-spec.md](../todos/action-menus-spec.md)) |
 | **import / export ▾** | *a menu of commands* | → the pattern JSON in, the pattern SVG and JSON out, the garment OBJ out |
 | **files** | save and load | the dress form and the pattern: saving, not exporting (docs/14-editing.md §5) |
@@ -160,7 +186,7 @@ python3 tools/viewshot.py bar.png --clear-ui-state \
 
 ## Migrating the rest
 
-**Five sections are still in the single panel** — the shape this document
+**Three sections are still in the single panel** — the shape this document
 opens by calling the problem. (Unchanged by the command menus: they took
 fourteen *buttons* off seven sections on 2026-11-28 and two more on 2026-11-29
 — `draft, sew and hang it [K]` and `put the pieces on the table [T]` — and no
@@ -169,11 +195,32 @@ rows of a *subfolder*. It was **seven** sections until later that day, when
 `sewing by hand -- select, move, sew` lost its last two subfolders to the
 arranging window and stopped existing: an empty folder is not a section.)
 The reading below is the seven of 2026-11-28, kept because the sentences after
-it are about that hour; the five are `pattern · try a pattern on · flare and
-gathers · the drape · view`, **30 rows**, measured on the served container
-2026-11-29 — against **43** earlier the same day, before `the cutting table --
-edit the pieces` became a toolbar and two windows, and **70** before the sew
-dialog that morning.
+it are about that hour; the three are `loose ends -- waistband, sewing time,
+cutting out · the drape -- how the cloth falls · view`, **12 rows**, measured
+on the served container 2026-11-29 — against **21** earlier the same day,
+before `band and gores` took the band drafter out of it, **30** before
+`flare and gathers` became a dialog, **43** before `the cutting table -- edit
+the pieces` became a toolbar and two windows, and **70** before the sew dialog
+that morning.
+
+**Not one section a person uses to make a garment is left in the panel**, which
+is the end of this migration's garment-making half. What remains is the fall of
+the cloth, the view, and `loose ends` — six rows whose presses are elsewhere
+and whose windows do not exist yet.
+
+**`loose ends` is the first section the migration *reduced* rather than emptied
+or deleted.** `flare and gathers -- pattern pieces assembled` kept the four
+rows the flared skirt's press never reads — the two waistband rows, which are
+`[X]`'s, `seconds to sew the seams`, which nothing in the viewer reads at all,
+and `cut asymmetric darts into it`, a fourth route that produces a pattern —
+and it was **renamed**, because a folder still named for a dialog on another
+menu is the defect [action-menus-spec.md](../todos/action-menus-spec.md) §5
+recorded, not a thing to make a second copy of. Later the same day it took
+`seam allowance cm` and `fabric width cm` from `pattern`, which only the SVG
+export reads, and became `loose ends -- waistband, sewing time, cutting out`.
+`pattern` and `try a pattern on` both stopped existing in that move — the
+second had been two rows named after an action on another menu, and those two
+rows are the arguments of the press `band and gores` now holds.
 Measured the same way, reading
 `.lil-gui.autoPlace > .children > .lil-gui > .title` (the `.root` selector
 also catches the folders *inside* the dialogs, which is how the first reading
@@ -190,7 +237,7 @@ was taken and was renamed on 2026-11-29: the person at `localhost:8777` is
 told what the section does, and which solver runs it stays in the comment
 above the folder and in [16-solvers.md](16-solvers.md) §3b.
 
-So **6 of the 15 original sections have moved** — the two drop tests, the
+So **8 of the 15 original sections have moved** — the two drop tests, the
 cloth they share, save/load, which is the testing corner, and then the first
 two of the garment-making ones: `body` on 2026-11-27 and `fit (static, no
 physics)` on 2026-11-28 — and one dialog
@@ -201,7 +248,7 @@ was born on the bar rather than migrated to it: `drape (Cusick)`, added
 2026-11-28: `shell (step two)` and `explicit joining`, which drove the
 standard-triangle library ([tile-library-spec.md](../todos/tile-library-spec.md)).
 `covers`, `ease`, `vLo` and `vHi` moved out of the first into `pattern`,
-which is what they always drove. So: thirteen dialogs, six sections still in
+which is what they always drove. So: eighteen dialogs, three sections still in
 the panel, and the count fell for a reason this document had not anticipated —
 a section can also stop existing. It has now happened twice, and the second
 time was not a deletion: `sewing by hand` ended because everything in it had
@@ -344,11 +391,14 @@ menu. Same for 'put the pieces on the table'"*. So `draft, sew and hang it
 cutting table`, and the actions menu reads six entries: the two whole-garment
 routes, the table, then the numbered three. The panel fell from **78 rows to
 76**, both counts read off the served container, and neither folder lost its
-other rows — `flare and gathers` keeps its seven sliders and `the cutting
+other rows — `flare and gathers` kept its seven sliders and `the cutting
 table` kept its tools, which was §5 of that spec still standing: a section
-named for an action it no longer performs. **That half is answered later the
-same day**: the section is gone and its tools are a toolbar
-([cutting-table-dialog-spec.md](../todos/cutting-table-dialog-spec.md)).
+named for an action it no longer performs. **Both halves are answered since**:
+the cutting table is gone and its tools are a toolbar
+([cutting-table-dialog-spec.md](../todos/cutting-table-dialog-spec.md)), and
+`flare and gathers` is a dialog on the `patterns` menu, with four rows left
+behind under a new name
+([patterns-menu-spec.md](../todos/patterns-menu-spec.md)).
 [action-menus-todo.md](../todos/action-menus-todo.md) item 7.
 
 **And on 2026-11-29 one of the commands became a dialog again.** The user:

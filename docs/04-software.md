@@ -286,7 +286,10 @@ toolbar, where `undo [U]` is an entry on the `the table ▾` dropdown
 ([arrange-dialog-spec.md](../todos/arrange-dialog-spec.md)). **`W` has a button of its own as well**, in the `sew the
 seams` dialog that the actions menu's `2. sew / stop the seams [W]` entry
 opens, beside the six numbers the pass reads
-([sew-dialog-spec.md](../todos/sew-dialog-spec.md)):
+([sew-dialog-spec.md](../todos/sew-dialog-spec.md)). **`J` has one too**, in
+the `flare and gathers` dialog on the `patterns` menu, where the flared
+skirt's draft arguments live since 2026-11-29
+([patterns-menu-spec.md](../todos/patterns-menu-spec.md)):
 
 `space` play/pause, or relax 20 where there is no simulation · `E` export OBJ · `P` print the pattern ·
 `I` import a pattern · `T` open the **cutting table** · `U` undo a table edit ·
@@ -326,10 +329,15 @@ asymmetry fields, the poses and the limbs are five dialogs under a `body ▾` me
 ([body-dialog-spec.md](../todos/body-dialog-spec.md)). `fit (static, no physics)`
 followed on 2026-11-28, as a single `fit` entry rather than a menu, since it has no
 subfolders ([fit-dialog-spec.md](../todos/fit-dialog-spec.md)); the bar reads
-`(unsaved) · body ▾ · fit · actions ▾ · import / export ▾ · files · cloth · tests ▾`
-and **six sections are left in the panel**, 43 rows, since `sewing by hand`
-emptied into the sew dialog and the arranging window on 2026-11-29. One dialog
-is on no entry at all: the arranging window, which `J` opens. The panel still exposes ease and every solver weight. `asm`, `sim`, `garment`, `torso`, `params`,
+`(unsaved) · body ▾ · fit · patterns ▾ · actions ▾ · import / export ▾ · files · cloth · tests ▾`
+and **three sections are left in the panel**, 12 rows, measured on the served
+container 2026-11-29. The two pattern producers went that day, onto a
+`patterns ▾` menu named for what its dialogs make: the flared skirt
+([patterns-menu-spec.md](../todos/patterns-menu-spec.md)) and the band drafter
+([pattern-dialog-spec.md](../todos/pattern-dialog-spec.md)), each with the
+press that uses its arguments as its last button. Nothing left in the panel is
+used to make a garment. Three dialogs are on no bar entry at all: the arranging
+window, which `J` opens, and the cutting table's two. The panel still exposes ease and every solver weight. `asm`, `sim`, `garment`, `torso`, `params`,
 `relax` and `buildGridShell` are on `globalThis` for console work — `asm`, `sim` and
 `garment` through getters, so they are live rather than a snapshot — beside the
 `__`-prefixed helpers a script drives the page with: `__pump`, `__dbg`, `__sel`,

@@ -2664,6 +2664,25 @@ fFit.add(params, 'edgePasses', 1, 8, 1);
 fFit.add(params, 'faceClearance', 0, 1, 0.05).name('lift tiles off body');
 fFit.add({ relax: () => doRelax() }, 'relax').name('relax [space]');
 
+// ------------------------------------------------- the pattern producers
+//
+// A menu named for what its entries MAKE, not for what they do to the screen.
+// Declared here, between `fit` and `actions`, because the bar is in creation
+// order and that order is the order of the work: a body, a fit, a pattern
+// drafted over it, then the actions that assemble it.
+//
+// The user, 2026-11-29, having asked what `flare and gathers` was and been
+// told it is one producer's argument list: *"In that case we want to create a
+// new "patterns" menu, add a submenu for that, put the settings in a dialog,
+// with a button to validate which will do the same thing as what "lay the
+// pieces out" does today."* The dialog it holds is built down at the flared
+// skirt's own site, where its sliders are; the entry's place on the bar is
+// fixed here. ONE entry today and the menu is shaped for two: the `pattern`
+// folder is the other producer, and a menu designed for one producer when
+// there are two is how the panel got the way it is.
+// todos/patterns-menu-spec.md.
+const patternsMenu = bar.menu({ id: 'patterns', label: 'patterns' });
+
 // ------------------------------------------------- the actions, and files
 //
 // Two menus of COMMANDS, which is a different kind of entry from the rest of
@@ -2767,37 +2786,6 @@ ioMenu.command({
   label: 'export the garment as OBJ [E]', run: exportOBJ,
   hint: 'the garment as it stands on screen, as a mesh',
 });
-
-const fPat = gui.addFolder('pattern');
-// `covers`, `ease`, `vLo` and `vHi` were in the `shell (step two)` folder, which
-// went with the tile library (tile-library-todo.md item 4). They were never the
-// shell's: `patternJSON` reads all four, so this is where they always belonged.
-fPat.add(params, 'garment', ['bodice', 'skirt', 'dress', 'torso', 'full'])
-  .name('covers').onChange(() => {
-    // bands are named landmarks, not numbers: adding the legs moved every
-    // numeric v, so nothing should hold a literal
-    Object.assign(params, torso.band(params.garment));
-    refreshGUI();
-    if (loadedPattern) loadedPattern = null;
-  });
-fPat.add(params, 'ease', 0, 6, 0.1).name('ease (cm)');
-fPat.add(params, 'vLo', 0, 1, 0.005).listen();
-fPat.add(params, 'vHi', 0, 1, 0.005).listen();
-fPat.add(params, 'gores', 4, 20, 1).name('gores (panels)');
-fPat.add(params, 'patternRows', 12, 60, 2).name('vertical resolution');
-fPat.add(params, 'seamAllowanceCm', 0, 2.5, 0.1).name('seam allowance cm');
-fPat.add(params, 'fabricWidthCm', 90, 160, 5).name('fabric width cm');
-fPat.add({ d: redraftForThisBody }, 'd').name('re-draft for this body');
-
-// Two numbers and no button: `try the current pattern on` is on the actions
-// menu now, with the other three things that change what is on screen
-// (todos/action-menus-spec.md). What is left here is what the try-on READS,
-// so the folder still says what the numbers are for -- but a section named
-// after an action it no longer performs is named in that spec's section 5 as
-// code that no longer fits, for whoever moves this folder to the bar.
-const fTry = gui.addFolder('try a pattern on');
-fTry.add(params, 'gravity', 0, 0.03, 0.001).name('gravity');
-fTry.add(params, 'drapeIters', 40, 400, 20).name('drape iterations');
 
 // ------------------------------------------------- files
 
@@ -2937,27 +2925,161 @@ fBend.add({ m: measureBendingNow }, 'm').name('measure the current fabric');
 fBend.add(params, 'bendMeasuredCm').name('bending length cm').listen().disable();
 fBend.add(params, 'bendVerdict').name('against asked / published').listen().disable();
 
-const fSkirt = gui.addFolder('flare and gathers -- pattern pieces assembled');
-fSkirt.add(params, 'skirtPanels', 2, 8, 1).name('panels (2, 4, 6, 8)');
-fSkirt.add(params, 'skirtHemCm', 80, 320, 5).name('hem circumference cm');
-fSkirt.add(params, 'skirtLengthCm', 20, 100, 1).name('length cm');
-fSkirt.add(params, 'skirtGather', 1, 3, 0.1).name('gather (1 = flat, 2 = dirndl)');
-fSkirt.add(params, 'skirtEaseCm', 0, 4, 0.5).name('waist ease cm');
-fSkirt.add(params, 'skirtEdge', 2, 5, 0.25).name('triangle edge cm');
-fSkirt.add(params, 'standoffCm', 2, 20, 1).name('arrange this far out, cm');
-fSkirt.add(params, 'stitchSeconds', 0.5, 6, 0.5).name('seconds to sew the seams');
-fSkirt.add(params, 'pinWaist').name('waistband (off = it slides off)');
-fSkirt.add(params, 'waistPinReachCm', 2, 40, 1)
-  .name('waistband reaches this far, cm');
+// --------------------------------------- flare and gathers, on the patterns menu
+//
+// The flared skirt's arguments, out of the panel and behind the menu named for
+// what they make (todos/patterns-menu-spec.md §2). The producer is
+// `flaredSkirtPattern` in skirt.js, and the folder this replaces was that
+// producer's argument list with four other sections' rows mixed into it: of
+// thirteen, six were sector dimensions, two changed what came out of the
+// draft, one was read by the laying out, one by nothing at all and three by
+// the weld-and-drop or by their own button.
+//
+// WHICH ROWS MOVED is not "the draft arguments" -- it is *does the press read
+// it*. The user, 2026-11-29: *"'cut the test darts' is part of the process,
+// since if it's not checked, there are no test darts. So group them by
+// section in the dialog. For those that you don't know what do with them,
+// keep them in the right panel."* So the dart checkbox moves although it is
+// not a dimension, `arrange this far out` moves although it is not a pattern
+// parameter -- `startAssembly` reads it at the press -- and the four rows the
+// press never reads stay in the panel, named in the spec's §6 rather than
+// carried along.
+const skirtDialog = dialogGUI({
+  id: 'skirt', label: 'flare and gathers', title: 'flare and gathers',
+  menu: patternsMenu, width: 430,
+  hint: 'draft a flared or gathered circle skirt to the body\'s waist ring, and '
+      + 'lay its pieces out: panels, hem, length and how much of the excess gathers',
+});
+const fSkirt = skirtDialog.gui;
+
+const fSkirtDraft = fSkirt.addFolder('the pattern');
+fSkirtDraft.add(params, 'skirtPanels', 2, 8, 1).name('panels (2, 4, 6, 8)');
+fSkirtDraft.add(params, 'skirtHemCm', 80, 320, 5).name('hem circumference cm');
+fSkirtDraft.add(params, 'skirtLengthCm', 20, 100, 1).name('length cm');
+fSkirtDraft.add(params, 'skirtGather', 1, 3, 0.1).name('gather (1 = flat, 2 = dirndl)');
+fSkirtDraft.add(params, 'skirtEaseCm', 0, 4, 0.5).name('waist ease cm');
+fSkirtDraft.add(params, 'skirtEdge', 2, 5, 0.25).name('triangle edge cm');
+
 // A deliberately lopsided fixture, because a symmetric garment hides
 // left-right mistakes: a mirrored piece and a correct one look the same.
-// app/js/skirtdarts.js says what it cuts and why. It goes on the TABLE, so
-// the darts can be seen before J lifts them onto the body, and J, W and X
-// then sew exactly what is drawn there.
-fSkirt.add(params, 'skirtDarts').name('cut the test darts in [J, K]');
-fSkirt.add(params, 'dartScale', 0.5, 4, 0.25)
+// app/js/skirtdarts.js says what it cuts and why. Both rows are read by
+// `currentSkirtPattern`, which is the function the button below reaches, so
+// they are arguments to this press.
+const fSkirtDarts = fSkirt.addFolder('the test darts');
+fSkirtDarts.add(params, 'skirtDarts').name('cut the test darts in [J, K]');
+fSkirtDarts.add(params, 'dartScale', 0.5, 4, 0.25)
   .name('test dart size (1 = as drafted)');
-fSkirt.add({ d: cutAsymmetricDarts }, 'd').name('cut asymmetric darts into it');
+
+// Not a draft argument, and it moves anyway: `layOut` reads it at the press
+// (`startAssembly`). The other candidate home is the arranging window, and it
+// is the wrong one -- that window opens AFTER `layOut` has run, so a standoff
+// set there changes nothing until the next press.
+const fSkirtLay = fSkirt.addFolder('laying out');
+fSkirtLay.add(params, 'standoffCm', 2, 20, 1).name('arrange this far out, cm');
+
+// THE BUTTON IS `startAssembly` ITSELF, not a copy of its steps: one path, not
+// two (rule 9). The user, 2026-11-29: *"The validate button does the same as
+// what J does, that's what I said"* -- and read literally that is exact, since
+// `J` with nothing in hand drafts this skirt from these sliders and lays the
+// pieces round the body.
+//
+// LAST, not first. The sew dialog puts its button at the top deliberately
+// (sew-dialog-spec.md §1), because there the entry was an action before the
+// window existed. This window is the opposite shape -- the values are set,
+// then the press is made -- and a button above the values it reads would be
+// the one control in the page you scroll past to reach its arguments.
+//
+// Named for the action and its key rather than `validate`, which tells a
+// person nothing about what is about to happen to the screen. `1. lay the
+// pieces out [J]` keeps its place on the `actions` menu: it lays out WHATEVER
+// is in hand, and only falls back to drafting a skirt when nothing is.
+fSkirt.add({ j: startAssembly }, 'j').name('lay the pieces out [J]');
+
+// --------------------------------------- band and gores, on the patterns menu
+//
+// The second pattern producer, beside the flared skirt and on the same menu
+// (todos/pattern-dialog-spec.md). The producer is `patternJSON`: a grid shell
+// over the band of the body between `vLo` and `vHi`, offset by `ease`, cut
+// into vertical strips and flattened.
+//
+// NOT labelled `pattern`. On a menu called `patterns` that says nothing; what
+// distinguishes this entry from `flare and gathers` is which part of the
+// figure it covers and how many strips it is cut into.
+//
+// `covers`, `ease`, `vLo` and `vHi` were in the `shell (step two)` folder,
+// which went with the tile library (tile-library-todo.md item 4). They were
+// never the shell's: `patternJSON` reads all four.
+const patternDialog = dialogGUI({
+  id: 'pattern', label: 'band and gores', title: 'band and gores',
+  menu: patternsMenu, width: 430,
+  hint: 'draft a pattern over a band of the body: which band, how far off the '
+      + 'skin, and into how many gores it is cut',
+});
+const fPat = patternDialog.gui;
+
+const fPatBand = fPat.addFolder('the band');
+fPatBand.add(params, 'garment', ['bodice', 'skirt', 'dress', 'torso', 'full'])
+  .name('covers').onChange(() => {
+    // bands are named landmarks, not numbers: adding the legs moved every
+    // numeric v, so nothing should hold a literal
+    Object.assign(params, torso.band(params.garment));
+    refreshGUI();
+    if (loadedPattern) loadedPattern = null;
+  });
+fPatBand.add(params, 'vLo', 0, 1, 0.005).listen();
+fPatBand.add(params, 'vHi', 0, 1, 0.005).listen();
+fPatBand.add(params, 'ease', 0, 6, 0.1).name('ease (cm)');
+
+const fPatMesh = fPat.addFolder('the mesh');
+fPatMesh.add(params, 'gores', 4, 20, 1).name('gores (panels)');
+fPatMesh.add(params, 'patternRows', 12, 60, 2).name('vertical resolution');
+
+// THE TWO NUMBERS THE BUTTON BELOW READS, and they were in a folder of their
+// own -- `try a pattern on`, named after an action on another menu since
+// 2026-11-28 and named in action-menus-spec.md section 5 as code that no
+// longer fits, *for whoever moves this folder to the bar*. A press was in one
+// section of the panel and its arguments in another; `drapePattern` reads both
+// of these.
+const fPatTry = fPat.addFolder('trying it on');
+fPatTry.add(params, 'gravity', 0, 0.03, 0.001).name('gravity');
+fPatTry.add(params, 'drapeIters', 40, 400, 20).name('drape iterations');
+
+// TWO BUTTONS, and the pair is the point: one shows the result and the other
+// deliberately does not. `re-draft for this body` puts a pattern in hand and
+// leaves the screen alone, which is what `T` wants pressed first if the pieces
+// on the table are to be gores rather than the flared skirt; it is also the
+// only way to clear a stale pattern, since `currentPattern`'s shortcut hands
+// back what is in hand and only `covers` nulls it (the spec's section 5).
+//
+// `try the current pattern on` is `tryOnCurrent` itself -- one line,
+// `drapePattern(currentPattern())` -- the same function the `actions` entry
+// runs, which keeps its place there: that entry tries on WHATEVER is in hand,
+// including an imported pattern, and only falls back to drafting a band.
+fPat.add({ d: redraftForThisBody }, 'd').name('re-draft for this body');
+fPat.add({ t: tryOnCurrent }, 't').name('try the current pattern on');
+
+// --------------------------------------- what the flared skirt left behind
+//
+// Four rows the press above never reads, so by the user's criterion they stay
+// in the panel -- and the folder is RENAMED rather than left claiming to be
+// the flared skirt's section, which would be a fresh copy of
+// action-menus-spec.md §5's defect: a folder named for a dialog on another
+// menu. Each of the four is named as code that no longer fits in
+// todos/patterns-menu-spec.md §6: `stitchSeconds` is read by nothing in the
+// viewer at all, the two waistband rows belong to `[X]`, and the asymmetric
+// darts button is a fourth route that produces a pattern.
+const fLoose = gui.addFolder('loose ends -- waistband, sewing time, cutting out');
+fLoose.add(params, 'pinWaist').name('waistband (off = it slides off)');
+fLoose.add(params, 'waistPinReachCm', 2, 40, 1)
+  .name('waistband reaches this far, cm');
+fLoose.add(params, 'stitchSeconds', 0.5, 6, 0.5).name('seconds to sew the seams');
+fLoose.add({ d: cutAsymmetricDarts }, 'd').name('cut asymmetric darts into it');
+// From `pattern`, 2026-11-29: these two are read by NOTHING either producer
+// does -- only by `export the pattern as SVG [P]`, through `nest`
+// (panels.js) and patternsvg.js. So they are that command's arguments, and
+// the dialog they want does not exist (todos/pattern-dialog-spec.md section 6).
+fLoose.add(params, 'seamAllowanceCm', 0, 2.5, 0.1).name('seam allowance cm');
+fLoose.add(params, 'fabricWidthCm', 90, 160, 5).name('fabric width cm');
 
 // --------------------------------------- select and move the pieces
 
@@ -3545,7 +3667,7 @@ function currentSkirtPattern({ fresh = false } = {}) {
     + `${cut.removedCm2} cm2 taken out. Drafted ${cut.allowanceCm} cm wider at `
     + `the waist to pay for them, so it finishes at ${cut.finishedWaistCm} cm `
     + `against the body's ${ring.circumferenceCm.toFixed(1)} cm. `
-    + 'Turn them off in "flare and gathers" for a plain skirt.');
+    + 'Turn them off in patterns > "flare and gathers" for a plain skirt.');
   return cut.pattern;
 }
 

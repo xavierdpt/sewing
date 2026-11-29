@@ -173,6 +173,15 @@ That open item is marked done against this pair, not renumbered.
   its two numbers, or those two numbers moving into `fit`. Not done: the
   user asked for the action to be on the actions menu, and moving the section
   is [19-todo.md](19-todo.md)'s migration item, which still owns this folder.
+
+  **Answered 2026-11-29, by the first of those two shapes**
+  ([pattern-dialog-spec.md](pattern-dialog-spec.md) §2): both numbers are the
+  `trying it on` section of `band and gores`, the dialog on the `patterns`
+  menu that holds the band drafter, and its last button is `tryOnCurrent`
+  itself. The folder stopped existing. **That closes this section** — all four
+  folders named here for carrying an action's name have been resolved, the
+  other three on the same day: `sewing by hand`, `the cutting table` and
+  `flare and gathers`.
 - **`params.gravity` is read by two sections at two scales** — `fit`'s `fall
   (cm/iter)` at 0–0.2 and `try a pattern on`'s `gravity` at 0–0.03 — already
   recorded in [fit-dialog-todo.md](fit-dialog-todo.md) item 3. Removing the

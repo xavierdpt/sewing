@@ -134,6 +134,14 @@ a pattern on` and is recorded here in §5 rather than acted on.
   moved; it is named because *sewing parameters* read literally would have
   included it.
 
+  **That last reading is wrong, and is corrected by
+  [patterns-menu-spec.md](patterns-menu-spec.md) §6:** `startSkirt` does not
+  read it either. `grep -rn stitchSeconds app/` returns its declaration, its
+  row, and three lines of `assemble.js` — the **headless** path, which takes
+  its own default of `2.0` and never reads `params`. The row has been inert in
+  the page since this dialog took `sewSpeedCmPerSec`. Left here as the record
+  of what was decided then; the row is now in the panel's `loose ends`.
+
 ## 6. Acceptance
 
 Items 1 and 2 of [sew-dialog-todo.md](sew-dialog-todo.md) are done
