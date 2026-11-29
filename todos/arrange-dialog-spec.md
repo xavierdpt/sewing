@@ -93,7 +93,9 @@ that they take less vertical space, and same for the select buttons."*
 
 27 controls in single file is 27 × 49 px of `--widget-height` and padding —
 taller than the viewport, which is the fault that started this migration, now
-inside one window. Both folders get **two columns**:
+inside one window. Both folders get a **grid** — two columns at first, six
+from item 7, which is the same grid with the ± pairs' names taken off their
+buttons and given a column of their own:
 
 - `.btn-grid` on a folder's `domElement`, and the CSS lives with the rest of
   the dialog CSS in `app/index.html`, not in `main.js`: `dockui.js` is DOM
@@ -107,9 +109,24 @@ inside one window. Both folders get **two columns**:
   and a height that grows, since `grow: add whatever shares a seam [G]` does
   not fit half of 430 px on one line. The grid's rows are sized by their
   tallest cell, so a two-line label costs two lines once, not twice.
-- The ± pairs stay in creation order, which puts `−` in the left column and
-  `+` in the right of the same row: six transforms, six rows, and the pairing
-  is read off the grid rather than off the labels.
+- **A ± pair is a name and two sign buttons**, and the grid is **six
+  columns**, not two: `label | − | + | label | − | +`, two pairs to a row.
+  The user, 2026-11-29: *"so two text labels per row, one "-" button, and one
+  "+" button per label"*. The first version of this bullet put the pairs in
+  creation order in the two-column grid, `−` left and `+` right, which printed
+  each of the six names **twice** and spent six rows on them; this one prints
+  each once and spends three. The name is a `.btn-label` div rather than a
+  controller, because lil-gui has no controller for text — its labels live
+  inside their widget. `arrange-dialog-todo.md` item 7.
+- **What a transform means is a tooltip, not a parenthetical in its name.**
+  `spin`, `tilt` and `swing`, with `in its own surface`, `lean the top out`
+  and `like a door on its hinge` on hover; `flip` and `lay flat` likewise.
+  The user, 2026-11-29: *"what you put in parentheseses should be tooltips"*.
+  `arrange.TRANSFORMS` carries the words as `hint` beside `label`, which is
+  the name `dockui.js` already uses for a tooltip. Parentheticals elsewhere on
+  the page — `fit (static, no physics)`, `draw the body inset by, cm (cloth
+  half-thickness)`, the tool radio — are **named, not changed** (rule 10, and
+  §6 below). `arrange-dialog-todo.md` item 7.
 
 ## 4. What is left behind
 
@@ -167,6 +184,12 @@ not moved by this pair; where it ends up is that pair's question.
 - **`tool: 'select'` (`params`, `main.js` line 242) is a third selection
   surface**, after the buttons and the gestures, and it is not in either
   folder: it is `view`'s pointer-tool radio. Not moved, not asked for.
+- **Parenthetical labels are a page-wide habit, not a local one.** `fit
+  (static, no physics)` on the bar, `draw the body inset by, cm (cloth
+  half-thickness)` in the panel and the tool radio's `select -- drag to orbit`
+  family all put the explanation in the name. Item 7 fixed the five in this
+  window and the user scoped it there; the rest are named here, and each is a
+  label and a `title` away from the same shape.
 - **`entry: false` makes a dialog that nothing on the bar lists**, which is
   the first of those, and it is only safe because §2 pins it. If a second one
   ever wants it without a pin, that is a window a person can lose.
@@ -177,6 +200,15 @@ Every item of [arrange-dialog-todo.md](arrange-dialog-todo.md) is done
 (2026-11-29): the window, the pin, the grid, the section removed from the
 panel, the whole thing driven on the served page, `node test/run.mjs` green,
 and the documents and the tree corrected in the same turn.
+
+**Items 5, 6 and 7 came after that line was written**, which is what a spec
+being read again looks like: two rows removed once a person read them, and
+then §3's grid re-laid as a name and two sign buttons. Item 7's own
+acceptance is the same shape as the rest — the pairs read
+`label | − | + | label | − | +` on the **served page**, a sign button measured
+to really move the selection, the saving measured against `git archive HEAD`
+served beside it, the gate green, and §3, the documents and the tree corrected
+in the same turn.
 
 - Driven on the **served page** with
   `python3 tools/viewshot.py out.png --url http://127.0.0.1:8777` after a

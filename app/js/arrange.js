@@ -296,14 +296,22 @@ export function defaultPlacements(pattern, surface, { standoffCm = 6, radiusCm =
  * shared centroid -- is deliberately not offered: it cannot be written back
  * into per-piece placements exactly, and storing it as a separate accumulated
  * rotation would reintroduce the drift this module exists to remove.
+ *
+ * `label` is the NAME and `hint` is what it means, as a tooltip -- not a
+ * parenthetical inside the name. Three of these read
+ * `spin (in its own surface)` from the day this file was written until
+ * 2026-11-29, when the user asked what had decided to print descriptive text
+ * on buttons; nothing had. `hint` is the project's own idiom for it
+ * (`dockui.js`: a dialog's and a menu command's tooltip).
+ * todos/arrange-dialog-todo.md item 7.
  */
 export const TRANSFORMS = [
   { field: 'station', label: 'around the body', step: 5, deg: true, unit: 'deg' },
   { field: 'y', label: 'up / down', step: 1, unit: 'cm' },
   { field: 'radius', label: 'out / in', step: 1, unit: 'cm' },
-  { field: 'spin', label: 'spin (in its own surface)', step: 5, deg: true, unit: 'deg' },
-  { field: 'tilt', label: 'tilt (lean the top out)', step: 5, deg: true, unit: 'deg' },
-  { field: 'swing', label: 'swing (like a door)', step: 5, deg: true, unit: 'deg' },
+  { field: 'spin', label: 'spin', hint: 'in its own surface', step: 5, deg: true, unit: 'deg' },
+  { field: 'tilt', label: 'tilt', hint: 'lean the top out', step: 5, deg: true, unit: 'deg' },
+  { field: 'swing', label: 'swing', hint: 'like a door on its hinge', step: 5, deg: true, unit: 'deg' },
 ];
 
 const BY_FIELD = Object.fromEntries(TRANSFORMS.map((t) => [t.field, t]));

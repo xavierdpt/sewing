@@ -4,6 +4,100 @@ The queue for [arrange-dialog-spec.md](arrange-dialog-spec.md). Newest on top;
 an item is marked done, never deleted, and the spec references it back
 (rule 11).
 
+- [x] **7. The ± pairs become one label and two buttons, and the
+      parentheticals become tooltips. DONE 2026-11-29.** From the user,
+      2026-11-29: *"for the -/+ buttons, it should be text label, - button,
+      + button, another text label, - button, + button, next row, so two text
+      labels per row, one "-" button, and one "+" button per label"*, and: *"Also what you put in
+      parentheseses should be tooltips, I don't know what you decided to put
+      descriptory text on buttons in parentheses."*.
+
+      Item 1 put the twelve ± controls in two columns of labelled buttons, so
+      each transform's label is printed **twice**, once on `−` and once on
+      `+` — six rows, twelve labels. The row becomes
+      `label | − | + | label | − | +`: six labels, twelve small buttons,
+      **three rows**. Settled with the user before any of it was written:
+
+      - **Only the ± pairs.** The two step sliders keep the whole row, the
+        seven placement buttons and the four `select` buttons keep item 1's
+        two-per-row labelled buttons.
+      - **The window stays 430 px.** A label cell is ~140 px against the
+        ~198 px a button's label has today, so a label that wraps today wraps
+        the same way; nothing is clipped that was not.
+      - **The five parentheticals in this window become `title`
+        tooltips** — `spin (in its own surface)`, `tilt (lean the top out)`,
+        `swing (like a door)` in `arrange.TRANSFORMS`, and
+        `flip (lay it face down)`, `lay flat (a tangent plane)` in `main.js`.
+        That is the idiom the project already has: `hint` on a dialog and on a
+        menu command (`dockui.js`), `.domElement.title` on a controller
+        (`main.js` line 2851). Parentheticals elsewhere on the page are
+        **named, not changed** (rule 10): `fit (static, no physics)`,
+        `draw the body inset by, cm (cloth half-thickness)`, and the tool
+        radio's `select -- drag to orbit` family.
+
+      Who decided the parentheses: **nobody**. `git log -L300,307:app/js/arrange.js`
+      has them arriving with `arrange.js` itself in `6fc4090`, written that way
+      in one go and never put to the user — the same shape as item 6's
+      "it was not a decision". The user's words were *"I don't know what you
+      decided"*, and the answer is that nothing was decided at all.
+
+      **What it took.** `arrange.TRANSFORMS` gains `hint` beside `label`, so
+      `spin`, `tilt` and `swing` are names again; `main.js` writes each pair as
+      a `.btn-label` div appended to the folder's own `.children` followed by
+      its two sign controllers, each tagged `.nudge`, with the pair's meaning
+      on the label's `title` and the whole phrase on each button's;
+      `index.html`'s `.btn-grid` becomes
+      `grid-template-columns: 1fr auto auto 1fr auto auto`, a labelled button
+      spanning three columns and a sign button one. The label is a plain div
+      because **lil-gui has no controller for text** — every controller's name
+      lives inside its own widget, which is the same fact that made two columns
+      of buttons read in item 1.
+
+      **Measured on the served page after a rebuild** (rule 12), against
+      `git archive HEAD` served on `:8778` in the same hour (rule 2 — the
+      before and after are one measurement, not a figure quoted from this
+      morning):
+
+      | | `:8778`, committed | `:8777`, rebuilt |
+      |---|---|---|
+      | `move the selection` columns | `210.5px 210.5px` | `118.5px 39px 39px 118.5px 39px 39px` |
+      | its grid rows | 12 | **9** |
+      | the window | 856.5 px | **709.5 px** |
+
+      The six names read `around the body, up / down, out / in, spin, tilt,
+      swing`, with `in its own surface`, `lean the top out` and `like a door on
+      its hinge` as their `title`s. **A sign button was pressed, not inspected**
+      (rule 9): two real clicks on the `−` beside `tilt` took SKIRT-01 from
+      `0 deg` to `-10 deg` at the 5 deg step, and its tooltip read
+      `tilt − (lean the top out)`.
+
+      Two costs, both mine and both in the driving rather than in the page.
+      `:8778` was **already held by a server from an earlier session**, started
+      at 10:02 and serving a copy from before items 5 and 6, so the first
+      "before" reading was of a page three commits old — it announced itself by
+      printing the removed *press G* instruction, which is the only reason it
+      was caught. The port a measurement is served on is as much a question as
+      the page (rule 9, `todos/served-page-spec.md`). And an exception thrown
+      inside an `--eval`'s promise **never rejects it**, so `viewshot.py`'s
+      `awaitPromise` waits for ever: two runs were killed at 120 s and 420 s
+      before the promise was given a `try/catch`, and the fault was a selector
+      of mine matching the root `.children` ahead of the folder's.
+
+      Documents, in the same turn (rule 10): `17-interface.md`'s *Buttons in a
+      grid* gains the six-column paragraph and its figures; `15-manual-sewing.md`
+      §6 says a pair is one name and two buttons and its table's right-hand
+      column is what the tooltips say; §9 reads *a grid* rather than *two
+      columns*. The spec's §3 gains both bullets — the six columns and the
+      tooltips — with the old two-column sentence rewritten rather than
+      deleted, since what it got wrong is the point; §6 names the parentheticals
+      still on the rest of the page; §7 records that items 5, 6 and 7 all came
+      after it was first written. Tree: node **34** carries the new shape, the
+      measured columns and heights, and the tooltip rule. `kt_check`: no
+      problems. `node test/run.mjs` before the commit (rule 6):
+      `ALL CHECKS PASSED`, exit 0 — as in item 3, nothing here is in what the
+      gate covers, since the controls kept the functions they call and only
+      their labels and their cells changed.
+
 - [x] **6. …and then the key, and the function. DONE 2026-11-29.** Asked why
       the key was being kept, the honest answer was that it was not a
       decision: item 5 took the word *button* narrowly, the way

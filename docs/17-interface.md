@@ -394,11 +394,11 @@ container ([arrange-dialog-todo.md](../todos/arrange-dialog-todo.md) item 2):
   `clearDrop` release the pin without knowing the window exists. Clicked while
   pinned, it stayed `block`; folded, it went to 37 px and back to 857; after
   `W` and `X` had welded, the `×` returned and closed it.
-* **Buttons in a grid.** `.btn-grid` in `index.html` puts a folder's function
-  controllers in two columns of 210.5 px and gives every other controller the
-  whole row, since lil-gui moves a button's `.name` *inside* the button and
-  leaves no label column to keep aligned. 27 rows in single file would be
-  about 1 400 px; the window is 857, with both folders open. **25 rows by the end of
+* **Buttons in a grid.** `.btn-grid` in `index.html` lays a folder's function
+  controllers out in a grid and gives every other controller the whole row,
+  since lil-gui moves a button's `.name` *inside* the button and leaves no
+  label column to keep aligned. 27 rows in single file would be about
+  1 400 px; the window was 857, with both folders open. **25 rows by the end of
   that day**: `where are they? (numbers)` turned out to be an eleventh
   console-only readout and the user had it removed
   ([console-readouts-todo.md](../todos/console-readouts-todo.md) item 5), and
@@ -410,6 +410,17 @@ container ([arrange-dialog-todo.md](../todos/arrange-dialog-todo.md) item 2):
   were removed within hours of a person reading them**, which is the argument
   for the window and against the panel in one line: a row nobody can find is a
   row nobody questions.
+
+  It was two columns of 210.5 px until **2026-11-29**, when the user asked for
+  the `±` pairs to read `label | − | + | label | − | +`
+  ([arrange-dialog-todo.md](../todos/arrange-dialog-todo.md) item 7). The grid
+  is **six columns** now — `1fr auto auto 1fr auto auto`, measured on the
+  served page as `118.5px 39px 39px 118.5px 39px 39px` — a button that carries
+  its own label spans three of them, a sign button one, and a pair's name is a
+  `.btn-label` div, which is not a controller at all because lil-gui has no
+  controller for text. Six names instead of twelve: `move the selection` fell
+  from **12 rows to 9** and the window from **856.5 px to 709.5 px**, the two
+  read the same hour off `:8778` (`git archive HEAD`) and `:8777`.
 
 The panel fell from **70 rows to 43**, both read off the served container in
 the same hour, and lost a section: `sewing by hand -- select, move, sew` is

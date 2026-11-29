@@ -3022,17 +3022,37 @@ fMove.domElement.classList.add('btn-grid');
 // the twelve buttons below them.
 fMove.add(params, 'stepCm', 0.1, 10, 0.1).name('step, cm');
 fMove.add(params, 'stepDeg', 1, 45, 1).name('step, degrees');
+// `label | − | + | label | − | +`, so two transforms to a row: the name is
+// written ONCE, not once per button, and the buttons shrink to the sign they
+// carry. The user, 2026-11-29: *"so two text labels per row, one "-" button,
+// and one "+" button per label"*. Item 1's version labelled both buttons, which
+// printed each of the six names twice and spent six rows doing it.
+//
+// The label is a plain div because lil-gui has no controller for text -- it has
+// only controllers, whose label lives inside the widget. It is appended to the
+// folder's own `.children` in creation order, so the three cells of a pair stay
+// together, and `.btn-label` / `.nudge` in index.html are what make the row six
+// columns wide. todos/arrange-dialog-todo.md item 7.
 for (const t of arrange.TRANSFORMS) {
+  const label = document.createElement('div');
+  label.className = 'btn-label';
+  label.textContent = t.label;
+  // What it means is a TOOLTIP, not a parenthetical in the name: `spin`, not
+  // `spin (in its own surface)`.
+  if (t.hint) label.title = t.hint;
+  fMove.$children.appendChild(label);
   const o = {
     minus: () => nudgeSelection(t.field, -1),
     plus: () => nudgeSelection(t.field, +1),
   };
-  // Minus then plus, which the grid reads as the left and right halves of one
-  // row: six transforms, six rows.
-  fMove.add(o, 'minus').name(`${t.label}  −`);
-  fMove.add(o, 'plus').name(`${t.label}  +`);
+  for (const [key, sign] of [['minus', '−'], ['plus', '+']]) {
+    const c = fMove.add(o, key).name(sign);
+    c.domElement.classList.add('nudge');
+    c.domElement.title = t.hint ? `${t.label} ${sign} (${t.hint})` : `${t.label} ${sign}`;
+  }
 }
-fMove.add({ f: () => selectionAction(arrange.flip) }, 'f').name('flip (lay it face down)');
+fMove.add({ f: () => selectionAction(arrange.flip) }, 'f').name('flip')
+  .domElement.title = 'lay the piece face down';
 fMove.add({ m: () => selectionAction(arrange.mirror) }, 'm')
   .name('mirror across the centre front');
 fMove.add({ d: () => selectionAction(arrange.distribute) }, 'd')
@@ -3040,7 +3060,7 @@ fMove.add({ d: () => selectionAction(arrange.distribute) }, 'd')
 fMove.add({ w: () => selectionAction((P, sel) => arrange.setWrap(P, sel, true)) }, 'w')
   .name('roll onto the body');
 fMove.add({ v: () => selectionAction((P, sel) => arrange.setWrap(P, sel, false)) }, 'v')
-  .name('lay flat (a tangent plane)');
+  .name('lay flat').domElement.title = 'on a tangent plane';
 fMove.add({ e: () => selectionAction(arrange.reroll) }, 'e')
   .name('re-roll to hug the body here');
 fMove.add({ r: () => selectionAction(arrange.reset) }, 'r').name('reset to the placement hints');

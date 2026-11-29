@@ -318,15 +318,23 @@ operations matters:
 
 Each acts on the whole selection, with a step size, shift for ×5 and alt for ÷5.
 
+A `±` pair is **one name and two buttons** — `label | − | + | label | − | +`,
+two pairs to a row — since 2026-11-29
+([arrange-dialog-todo.md](../todos/arrange-dialog-todo.md) item 7); before
+that the name was printed on both buttons. What a transform *means* is a
+**tooltip** and not a parenthetical in its name, which is why the buttons read
+`spin`, `tilt` and `swing`: the right-hand column of this table is what
+hovering one says, and `arrange.TRANSFORMS` holds it as `hint` beside `label`.
+
 | button | what it changes |
 |---|---|
 | around the body ± | `station` |
 | up / down | `y` |
 | out / in | `radius` — a rigid translation; the curvature is left alone |
-| spin ± | rotation in the piece's own surface |
-| tilt ± | lean the top in or out |
-| swing ± | turn it like a door on its hinge |
-| flip | mirror, face down |
+| spin ± | rotation in the piece's own surface — the tooltip says *in its own surface* |
+| tilt ± | lean the top in or out — the tooltip says *lean the top out* |
+| swing ± | turn it like a door on its hinge, which is the tooltip too |
+| flip | mirror, face down — the tooltip says *lay the piece face down* |
 | mirror across the body | `station → −station`, `spin → −spin` |
 | distribute evenly | equal stations around the body — the one-click fix for the common mess |
 | face the body | re-point the piece's normal at the axis |
@@ -471,7 +479,7 @@ The risk was concentrated in one number, so it went first.
 
 **J** lays the pieces out, all selected, **and opens the `select and move
 the pieces` window** — the two folders that were the panel's `sewing by hand`
-section until 2026-11-29, now laid out in two columns and opened by the action
+section until 2026-11-29, now laid out in a grid and opened by the action
 that makes them do anything ([arrange-dialog-spec.md](../todos/arrange-dialog-spec.md)).
 It has no entry on the menubar and no `×` while there are pieces that can be
 moved or selected: it collapses to its title bar instead, and it is closable
@@ -486,7 +494,7 @@ and the gestures that do the same thing:
 | `[` `]` and `;` `'` | spin, tilt |
 | **M** / **F** / **0** | mirror, flip, reset to the placement hints |
 | drag / shift-drag / alt-drag | the same as the buttons, by hand |
-| the window's two folders | `select` (4 buttons) and `move the selection` (the two steps, the six ± pairs and the seven placements) |
+| the window's two folders | `select` (4 buttons) and `move the selection` (the two steps, the six ± pairs — a name and two sign buttons each, two pairs to a row — and the seven placements) |
 | **W** | start sewing the seams between the selected pieces — **or stop where they have got to**. Also the `sew the seams` dialog's own button, on `actions ▾` (todos/sew-dialog-spec.md) |
 | **X** | weld what closed, and hand the drape to the side-car |
 

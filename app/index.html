@@ -130,15 +130,35 @@
 
      lil-gui's function controller puts its `.name` INSIDE the button, so the
      button is the whole cell and there is no label column to keep aligned --
-     which is what makes two columns of buttons read. Anything that is not a
+     which is what makes two buttons to a row read. Anything that is not a
      function controller is a slider with a number field beside it, and half a
-     dialog is not enough for one, so it takes the row. */
+     dialog is not enough for one, so it takes the row. A +/- pair is the
+     exception and is why the grid has six columns rather than two: its name is
+     NOT on its buttons, it is a `.btn-label` cell of its own ahead of them. */
+  /* SIX columns, so a +/- pair is `label | - | + | label | - | +` and two of
+     them fit a row (todos/arrange-dialog-todo.md item 7). The two `1fr`
+     columns are the labels and take whatever the four sign buttons leave; a
+     button that carries its own label spans half the row, three of six. */
   .btn-grid > .children {
-    display: grid; grid-template-columns: 1fr 1fr; align-items: stretch;
-    column-gap: var(--spacing);
+    display: grid; align-items: stretch; column-gap: var(--spacing);
+    grid-template-columns: 1fr auto auto 1fr auto auto;
   }
   .btn-grid > .children > .controller { grid-column: 1 / -1; }
-  .btn-grid > .children > .controller.function { grid-column: auto; }
+  .btn-grid > .children > .controller.function { grid-column: span 3; }
+  /* a sign button: one column, as narrow as the sign and its padding */
+  .btn-grid > .children > .controller.function.nudge { grid-column: span 1; }
+  .btn-grid > .children > .controller.nudge { padding-right: 0; }
+  .btn-grid .controller.nudge > .widget { width: auto; min-width: 0; }
+  .btn-grid .controller.nudge > .widget > button { width: 32px; min-width: 32px; padding: 3px 0; }
+  /* The label of a +/- pair, which is a plain div and not a controller:
+     lil-gui has no controller for text. It is vertically centred against the
+     two buttons it names, and it wraps rather than clipping for the same
+     reason their labels do. */
+  .btn-grid > .children > .btn-label {
+    grid-column: span 1; display: flex; align-items: center;
+    padding: 2px 4px 2px 0; font-size: 16px; line-height: 1.2;
+    color: var(--ink); min-height: var(--widget-height);
+  }
   /* The label WRAPS: `mirror across the centre front` does not fit half
      of 430 px on one line, and a clipped button says the wrong thing. The
      grid's rows take their height from the tallest cell, so a two-line label
