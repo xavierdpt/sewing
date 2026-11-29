@@ -22,6 +22,29 @@ bent, and the shoulders able to shrug. The spec's §1 is what exists, §2 the fi
 targets, §4 the missing parameters and §7 the seven questions only the user can
 settle.
 
+- [x] **10b. Check the inside/outside claim with a second method. DONE
+      2026-11-29.** Prompted by the user asking whether the results of these
+      experiments are trusted. Spec **§7h**. `tools/arms.mjs` gained a level-set
+      column, so its inside/outside readings now carry two unrelated methods
+      instead of one that `app/js/cloth.js:2588` calls unreliable and that
+      `docs/11-cloth.md` records misreading points **beside a shoulder** by
+      1–2 cm — the exact geometry item 2's claim was about.
+
+      **The finding held**: the old joint reads +1.23 cm outside by
+      nearest-sample and **+1.25 by the level set** in *Slouched*. **Two
+      published numbers did not.** *Reach across* was given as 0.03 cm outside,
+      below that method's resolution, and is **0.27 cm** by the field; and
+      *"poses with the joint outside the body: 2 → 0"* is **false** — the field
+      puts the new joint marginally outside in **all eleven**, by 0.02 to
+      0.20 cm. The true claim is that it sits on the skin to within 0.06 cm
+      where it stood 1.25 cm off. Spec §1.4's table and tree node 39 corrected.
+
+      The sign test itself was wrong: nine poses disagree on which side while
+      agreeing the joint is within 0.03 cm of the surface, which is two
+      instruments agreeing a quantity is zero. The tool prints both columns and
+      no verdict. The sweeps skip the field, which they do not use, so the run
+      stays under a minute.
+
 - [x] **9. A tapered, jointed arm. DONE 2026-11-29.** Spec §7g. **Three**
       segments per side, not two: one capsule cannot taper, and two cannot
       express the forearm's own maximum, which sits between the wrist and the

@@ -12,6 +12,7 @@
 // That was read off the source in todos/arms-spec.md section 1.4 and NOT
 // measured, which under rule 1 leaves it a guess. This is the measurement.
 import { Body, POSES } from '../app/js/body.js';
+import { SDF } from '../app/js/sdf.js';
 
 const pad = (s, n) => String(s).padStart(n);
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -28,13 +29,25 @@ const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
 // notion of where the arm meets it.
 const uOf = (side) => (side < 0 ? 0.25 : 0.75);
 
-function roots(body) {
+function roots(body, { withField = true } = {}) {
+  // `intoBody` is measured TWICE, by two unrelated methods, because the first
+  // one is not trustworthy near a surface and this file once published a
+  // number that depended on it. `closestPoint` returns the nearest of a grid
+  // of samples and that sample's tangent plane, which docs/11-cloth.md records
+  // reporting points beside a shoulder as a centimetre inside the body; the
+  // level set is exact and continuous. They agree on the magnitude that
+  // mattered -- the old arm root was 1.23 and 1.25 cm outside the body in
+  // Slouched, by the two methods -- and they disagree about the SIGN whenever
+  // the point is on the surface, which is where the joint sits now. A sign
+  // test on a quantity that is zero is not a test; the pair of numbers is.
+  const f = withField ? SDF.fromSurface(body, { cell: 0.8, band: 4 }) : null;
   return body.shoulderJoints().map(({ side, p }) => {
     const u = uOf(side);
     const v = body.vOfY(p[1]);
     const s = body.point(u, v);
-    const c = body.closestPoint(p);
-    return { side, joint: p, surface: s, apart: dist(p, s), intoBody: -c.signed };
+    return { side, joint: p, surface: s, apart: dist(p, s),
+      intoBody: -body.closestPoint(p).signed,
+      outByField: f && f.inBounds(p) ? f.at(p) : NaN };
   });
 }
 
@@ -42,17 +55,24 @@ function roots(body) {
 
 console.log('Each pose, left side (the side `shoulderDrop` applies to).');
 console.log('`apart` is joint centre to the shoulder-ring point at the same height');
-console.log('and side; `inside` is how far the joint sits under the nearest surface.\n');
-console.log('pose                  rotation   joint x    y      z     apart  inside');
-console.log('                         (deg)                (cm)        (cm)    (cm)');
+console.log('and side. `inside` and `field` both say how far the joint is from the');
+console.log('surface, by the nearest-sample test and by the level set -- positive');
+console.log('INSIDE for `inside`, positive OUTSIDE for `field`. Read them together:');
+console.log('where both are near zero the joint is on the skin and the signs mean');
+console.log('nothing. A sign test on a quantity that is zero is not a test.\n');
+console.log('pose                  rotation   joint x    y      z     apart  inside   field');
+console.log('                         (deg)                (cm)        (cm)    (cm)    (cm)');
 for (const name of Object.keys(POSES)) {
   const body = new Body();
   body.applyPose(name);
+  // the TORSO's inside, not the limbs': a joint buried in its own arm capsule
+  // would read as deep inside a body it is actually sitting on the skin of
+  body.includeArms = false; body.includeLegs = false;
   const [L] = roots(body);
   console.log(`${name.padEnd(20)} ${pad(body.M.rotation ?? 0, 8)}`
     + ` ${pad(L.joint[0].toFixed(2), 9)} ${pad(L.joint[1].toFixed(2), 6)}`
     + ` ${pad(L.joint[2].toFixed(2), 6)} ${pad(L.apart.toFixed(2), 9)}`
-    + ` ${pad(L.intoBody.toFixed(2), 7)}`);
+    + ` ${pad(L.intoBody.toFixed(2), 7)} ${pad(L.outByField.toFixed(2), 7)}`);
 }
 
 // ------------------------------------------- the two fields the joint ignores
@@ -74,7 +94,7 @@ for (const field of ['rotation', 'lateralShift', 'shoulderDrop']) {
   let base = null;
   for (const v of steps) {
     const body = new Body({ [field]: v });
-    const [L] = roots(body);
+    const [L] = roots(body, { withField: false });
     if (!base) base = L;
     console.log(`${pad(v, 10)} ${pad(dist(L.surface, base.surface).toFixed(2), 14)}`
       + ` ${pad(dist(L.joint, base.joint).toFixed(2), 13)}`

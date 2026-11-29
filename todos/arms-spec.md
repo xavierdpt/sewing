@@ -100,9 +100,12 @@ too"* is therefore **absent, not broken** — there is no code path it could tak
   | `lateralShift` 0 → 8, worst joint-to-surface | 13.94 cm | **0.93 cm** |
   | `shoulderDrop` 0 → 8, worst joint-to-surface | 4.25 cm | **1.40 cm** |
   | *Slouched*, joint-to-surface | 5.12 cm | **0.22 cm** |
-  | poses with the joint outside the body | 2 | **0** |
+  | *Slouched*, how far outside the body | 1.23 cm | **on the skin** |
 
-  §7e records the one that was nearly shipped instead.
+  §7e records the fix that was nearly shipped instead, and **§7h corrects the
+  last row of this table**, which was wrong as first written: it said *poses
+  with the joint outside the body, 2 → 0*, and the level set says the joint is
+  marginally outside in all eleven.
 
 - **`upperArmGirth` bypassed the derived ranges. FIXED 2026-11-29** by item 9,
   which moved it into the `MEASUREMENTS` table with the other arm girths (D6);
@@ -830,6 +833,57 @@ which is what §7e said was missing the first time.
 The armscye moved at most 0.7 cm in any of the eleven poses, and `Legs apart`
 and the two overhead poses not at all. The downstream instrument was run
 because §7e says to, not because anything suggested a problem.
+
+## 7h. The inside/outside claim, checked by a second method — and two numbers corrected
+
+Prompted by the user, 2026-11-29: *"you're not trusting the results of your
+experiments very much?"* The right answer was per-result, and the audit found
+one claim resting on a method this project distrusts.
+
+**`closestPoint` returns the nearest of a grid of samples and that sample's
+tangent plane.** `app/js/cloth.js:2588` calls it *"the unreliable nearest-sample
+test this module exists to get away from"*, and `docs/11-cloth.md` records it
+reporting points beside a **shoulder** as 1–2 cm inside the body — which is the
+exact geometry §1.4's claim was about. The level set is the project's own
+answer to what is inside (tree: *The body is two representations*), so the
+claim was re-run against it, for the old joint as well as the new.
+
+| pose | OLD joint, nearest | OLD, level set | NEW, nearest | NEW, level set |
+|---|---|---|---|---|
+| *Slouched* | **+1.23** | **+1.25** | −0.03 | +0.06 |
+| *Reach across* | +0.03 | **+0.27** | −0.03 | +0.20 |
+| the other nine | −0.02 | +0.01 | −0.03 | +0.02 |
+
+Positive is outside. **The finding that mattered holds**: two unrelated methods
+agree to 2 mm that the old arm root stood 1.23–1.25 cm clear of the body in
+*Slouched*.
+
+**Two published numbers were wrong, and only this check found them.**
+
+- *"Poses with the joint outside the body: 2 → 0"* is **false**. By the level
+  set the new joint is marginally outside in **all eleven**, by 0.02 to
+  0.20 cm. The true statement is that it sits **on** the surface to within
+  0.06 cm where it used to stand 1.25 cm off it — a real improvement, and not
+  the one that was claimed.
+- *"Reach across, 0.03 cm outside"* was **below the method's resolution**. The
+  level set gives **0.27 cm**, which is a number; 0.03 was noise.
+
+**And the sign test was the wrong test.** In nine poses the two methods
+disagree about which side of the surface the joint is on while agreeing it is
+within 0.03 cm of it. That is not a contradiction, it is two instruments
+agreeing that a quantity is zero. `tools/arms.mjs` now prints **both** columns
+rather than a verdict, and says in its own header that the signs mean nothing
+where both are near zero.
+
+**The general lesson, which is not "distrust everything".** Of the day's
+results, M14 (13.53 cm against the sheet's 13.6) and T4's outer gain (6.33
+against a predicted 6.25) came with independent corroboration and held. The
+T3 girth profile is self-confirming — the radii were set from the measurements
+and read back, so it verifies plumbing and not shape. This one had no
+corroborator at all and was taken on an instrument with a documented failure
+in exactly this region. **That is the property worth checking before publishing
+a number: not whether it is surprising, but whether anything else could have
+contradicted it.**
 
 ## 8. Done
 
