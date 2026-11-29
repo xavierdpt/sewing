@@ -262,6 +262,28 @@ from arms is an **armhole** and the ability to **move** and see what binds. So:
 - `includeArms` puts the arms into the collision test, so cloth cannot pass through a
   limb.
 
+### The shoulder girdle moves, within about a centimetre
+
+Since 2026-11-29 the torso itself responds to the arm, which it never did before:
+`shoulderRaise` is a shrug and `scapularRise` is the share of an arm raise that belongs
+to the girdle rather than the humerus, linear in `armRaise` as a constant 2:1
+scapulohumeral ratio implies. The lift is zero at the neck ring and on the centre-back
+line, which is exactly where `neckCircumference` and `backLength` are taken, so the
+measurement round trip is untouched to 1e-6 — it is shaped to be safe rather than checked
+afterwards. In the table above, the five poses whose armscye moved are the five with an
+arm raised past rest; the other six are identical to the millimetre.
+
+**It cannot move far, and that is the point.** The side of the body stops being monotone
+in `y` between +1.25 and +1.50 cm of lift, measured — and `vOfY` inverts `y` to `v`, so a
+folded meridian makes that function meaningless. There are only **2.14 cm** between the
+shoulder ring and the neck ring for a shrug to happen in. So the lift is clamped to 0.55
+of the available gap, −5.50 to +1.18 cm, and an ask beyond it is recorded in `unmet` and
+shown in the HUD. `scapularRise` defaults to 1.0 cm per 90 degrees rather than the ~2 cm
+a real shoulder probably rises **because this body cannot express 2 cm** — the same
+branch-point limit as the armscye above, seen from another side, and an argument for
+building the limbs as swept rings (`todos/arms-spec.md` D1) rather than a constant to
+tune.
+
 **The legs articulate the same way**: `legSpread` (abduction), `legForward` (hip
 flexion, as in sitting) and `stride` (antisymmetric flexion, one leg forward and one
 back). The garment surface stays the standing envelope and the limbs move through it.
@@ -273,16 +295,16 @@ positions a garment has to survive, not an animation system:
 pose                 armscye  cloth in the arm   fit on the torso alone
                         (cm)   verts   deepest   median gap  tension  verdict
 Rest (standing)         45.9      18      3.82         1.00     0.17  good fit
-Arms forward            49.2      12      3.53         1.00     0.17  good fit
-Reach across            59.6      13      3.52         0.96     0.15  good fit
-Arms raised             42.2      10      4.12         1.00     0.17  good fit
-Arms overhead           42.2      10      4.37         1.00     0.17  good fit
-Slouched                47.2      12      3.66         0.93     0.53  TOO SMALL - straining badly
+Arms forward            48.5      12      3.53         1.00     0.17  good fit
+Reach across            58.7      13      3.53         0.96     0.16  good fit
+Arms raised             38.7      10      4.07         0.95     0.24  good fit
+Arms overhead           37.7      10      4.33         0.95     0.26  good fit
+Slouched                47.0      12      3.67         0.93     0.53  TOO SMALL - straining badly
 Walking stride          45.8      18      3.74         1.00     0.17  good fit
 Long stride             46.0      16      3.59         1.00     0.17  good fit
 Climbing stairs         46.0      16      3.67         1.00     0.17  good fit
 Sitting                 48.3      16      3.53         1.00     0.17  good fit
-Legs apart              45.4      16      3.92         1.00     0.17  good fit
+Legs apart              44.9      16      3.92         1.00     0.17  good fit
 ```
 
 `node tools/arms.mjs` is the arm's own instrument: the girth profile, the shoulder joint

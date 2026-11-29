@@ -146,6 +146,22 @@ export const DEFAULT_BODY = {
   ribAtBust: 0.35,
   superness: 2.6,
   // asymmetry, which no size chart has ever offered
+  // The shoulder girdle: a shrug, and how much of an arm raise it contributes.
+  //
+  // shoulderRaise is T5 -- a shrug, in cm, up or down, on its own.
+  // scapularRise is T2's coupling: how far the shoulder rises when the arm
+  // goes 90 degrees past its resting raise. The COUPLING is not invented --
+  // the scapulohumeral rhythm is about 2:1, so roughly a third of any
+  // elevation is the girdle rather than the humerus, and a constant ratio is
+  // what makes the lift linear in armRaise here (todos/arms-spec.md 5.3).
+  // The MAGNITUDE is a modelling choice and is marked as one, in the same way
+  // neckHeight's range is: no source in this repository gives the acromion's
+  // vertical travel in centimetres, so this is a placeholder with a name
+  // rather than a number hidden in an expression. It is 1.0 and not the 2 cm
+  // a real shoulder probably rises, because THIS BODY CANNOT EXPRESS MORE:
+  // see `shoulderLiftLimit`.
+  shoulderRaise: 0.0,
+  scapularRise: 1.0,
   shoulderDrop: 0.0,
   lateralShift: 0.0,
   bustAsym: 0.0,
@@ -347,7 +363,7 @@ export const LENGTH_KEYS = ['height', 'bust', 'underBust', 'waist', 'lowHip',
   'elbowGirth', 'forearmGirth', 'wristGirth', 'shoulderToElbow', 'shoulderToWrist',
   'midThighGirth', 'waistToHip', 'crotchDepth', 'waistToKnee',
   'hipWidth', 'hipThickness', 'waistWidth', 'waistThickness',
-  'shoulderDrop', 'lateralShift', 'bustAsym'];
+  'shoulderDrop', 'lateralShift', 'bustAsym', 'shoulderRaise', 'scapularRise'];
 
 // ------------------------------------------------------------ the surface
 
@@ -428,6 +444,14 @@ const RATIO = {
  * height version did not -- see `shoulderJoints`.
  */
 const SHOULDER_JOINT_V = 0.172;
+
+/**
+ * The arm raise the measurements were taken at. A body built from a tape is a
+ * body standing at rest, so the scapular lift of `scapularRise` is measured
+ * from here and not from zero -- otherwise the default body would already be
+ * shrugging.
+ */
+const ARM_RAISE_REST = 10;
 
 /** Rings whose semi-axes come from the legs or a breadth, not from a girth. */
 const ENVELOPE_RINGS = ['crotch', 'shoulder'];
@@ -749,6 +773,21 @@ export class Body {
       }
     }
 
+    // The shoulder girdle's lift, clamped to what the surface can take, and
+    // reported through `unmet` when the ask is larger -- the same voice as a
+    // girth the solver could not reach, because it is the same kind of
+    // failure: the body does not do what was asked.
+    {
+      const asked = (M.shoulderRaise || 0)
+        + (M.scapularRise || 0) * Math.max(0, (M.armRaise - ARM_RAISE_REST) / 90);
+      const [down, up] = this.shoulderLiftLimit();
+      this.shoulderLift = clamp(asked, down, up);
+      if (Math.abs(asked - this.shoulderLift) > 1e-6) {
+        this.unmet.push({ measurement: 'shoulder raise', asked,
+          got: this.shoulderLift, errorCm: this.shoulderLift - asked });
+      }
+    }
+
     const notes = [];
     if (this.clamped && this.clamped.length) {
       notes.push(`ring heights clamped (${[...new Set(this.clamped)].join(', ')})`);
@@ -910,6 +949,25 @@ export class Body {
     if (M.shoulderDrop) {
       y -= M.shoulderDrop * above * smoothstep(0, 1, clamp(x / (0.6 * a), 0, 1));
     }
+    // The shoulder girdle rises: a shrug, plus the share of an arm raise that
+    // belongs to the scapula rather than to the humerus.
+    //
+    // It is shaped so that it CANNOT disturb the measurements the body is
+    // solved to. Vertically it is zero at the chest ring and zero at the neck
+    // ring, peaking at the shoulder, so `neckCircumference` -- a girth taken
+    // round the neck ring -- is untouched. Around the body it is zero at the
+    // front and back centre lines and largest at the sides, which is both
+    // anatomically right (a shrug lifts the acromion, not the spine) and what
+    // leaves `backLength` alone, since that arc is taken at exactly u = 0.5.
+    // Everything the gate asserts sits below the chest or on one of those two
+    // lines. `frontArc` does move, and is reported rather than asserted.
+    const lift = this.shoulderLift || 0;
+    if (lift) {
+      const wy = smoothstep(this.heights.chest, this.heights.shoulder, y)
+        * (1 - smoothstep(this.heights.shoulder, this.heights.neck, y));
+      const su = Math.sin(2 * Math.PI * u);
+      y += lift * wy * su * su;
+    }
     if (M.rotation) {
       const ang = (M.rotation * Math.PI / 180) * above;
       const c = Math.cos(ang), s = Math.sin(ang);
@@ -1030,6 +1088,10 @@ export class Body {
       // this row is what makes the consequence readable before anything tries
       // to make it settable.
       shoulderLength: this.arcLength(0.25, this.shoulderJointV(), NAPE_V),
+      // T2 and T5 need a number, and this is it: how high the shoulder point
+      // actually sits. It is read off the surface, so it carries the shrug and
+      // the scapular share of an arm raise without either being echoed back.
+      shoulderHeight: st.shoulder[1],
       // M17 round trip: the capsule's radius came from the girth, so this says
       // only that nothing mangled it on the way. `thighGirth` above is the
       // same shape of check.
@@ -1250,6 +1312,31 @@ export class Body {
    * NOT applied here any more: it reaches the joint through `point()`, and
    * subtracting it a second time would double-count it.
    */
+  /**
+   * How far the shoulder girdle may be lifted before the surface folds, down
+   * and up, in cm.
+   *
+   * MEASURED, not chosen: the side meridian stops being monotone in y between
+   * +1.25 and +1.50 cm of lift, and between -6 and -8, on the default body
+   * (2026-11-29). Both are close to 0.58 of the gap the lift has to live in --
+   * 2.14 cm from the shoulder ring up to the neck, 10.0 cm down to the chest
+   * -- so the limit is a fraction of that gap, and 0.55 leaves a margin. A
+   * non-monotone meridian is not merely ugly: `vOfY` inverts y to v and needs
+   * monotonicity to mean anything.
+   *
+   * THE CEILING IS LOW, AND THAT IS THE FINDING. A real shoulder shrugs
+   * several centimetres; this one manages 1.2, because a (u,v) tube has only
+   * 2.14 cm between the shoulder ring and the neck ring to do it in. That is
+   * the branch-point weakness the tree records under "The two rings that are
+   * not girth-driven are the two places the body branches", and an argument
+   * for the swept-ring direction rather than a bug to tune away.
+   */
+  shoulderLiftLimit() {
+    const F = 0.55;
+    return [-F * (this.heights.shoulder - this.heights.chest),
+      F * (this.heights.neck - this.heights.shoulder)];
+  }
+
   /**
    * The v the shoulder joint sits at. Shared, so that `measure()` reads the
    * shoulder seam to the same point the arm actually hangs from -- a

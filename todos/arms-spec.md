@@ -885,6 +885,69 @@ in exactly this region. **That is the property worth checking before publishing
 a number: not whether it is surprising, but whether anything else could have
 contradicted it.**
 
+## 7i. The shoulder girdle moves — and cannot move far
+
+Item 10, targets **T2 and T5**. Both deliver, and the step's real product is
+the ceiling it measured.
+
+### How it is done without disturbing the body
+
+The lift is a displacement in `point()`, shaped so that it **cannot** touch
+what the body is solved to:
+
+- **vertically** it is zero at the chest ring and zero at the neck ring,
+  peaking at the shoulder — so `neckCircumference`, a girth taken round the
+  neck ring, is untouched;
+- **around the body** it is zero at the front and back centre lines and largest
+  at the sides — which is anatomically right, since a shrug lifts the acromion
+  and not the spine, and which leaves `backLength` alone because that arc is
+  taken at exactly `u = 0.5`.
+
+Everything the gate asserts sits below the chest or on one of those two lines,
+so the round trip survives **to 1e-6** by construction. `frontArc` does move;
+it is reported and not asserted, and that is now stated where it is computed.
+
+| | shoulder height | neck girth | back length |
+|---|---|---|---|
+| shrug −5 cm | 29.78 cm | 36.020 | 41.000 |
+| rest | 34.47 | 36.020 | 41.000 |
+| shrug +1 cm | 35.41 | 36.020 | 41.000 |
+| arm raised to 108° | **35.49** | 36.020 | 41.000 |
+
+**T2 is the one the user asked for first** — *"when moving the arms up, the
+shoulders move too"* — and before this the ring stack ignored every pose, so
+the column could only have held identical numbers. The coupling is linear in
+`armRaise`, which is what a constant 2:1 scapulohumeral ratio implies (§5.3);
+`scapularRise` names the magnitude.
+
+### The ceiling, which is the finding
+
+**Measured before the code was written**, by asking what could contradict it:
+the side meridian stops being monotone in `y` between **+1.25 and +1.50 cm** of
+lift, and between −6 and −8. A non-monotone meridian is not cosmetic — `vOfY`
+inverts `y` to `v` and needs monotonicity to mean anything.
+
+The cause is structural: there are **2.14 cm** between the shoulder ring and
+the neck ring, and that is the whole room a shrug has. So the lift is clamped
+to 0.55 of the available gap either way — `Body.shoulderLiftLimit`, −5.50 to
+**+1.18 cm** on the default body — and an ask beyond it is recorded in `unmet`,
+which the HUD already shows, in the same voice as a girth the solver could not
+reach.
+
+**`scapularRise` defaults to 1.0 cm per 90° and not the ~2 cm a real shoulder
+probably rises, because this body cannot express 2 cm.** That is not a tuning
+choice. A `(u, v)` tube has one exception per branch point (tree: *The two
+rings that are not girth-driven are the two places the body branches*), and the
+shoulder is one of them; a girdle that needs several centimetres of travel in a
+2.14 cm band is the same limit seen from another side. **It is an argument for
+D1's swept rings rather than a number to tune away.**
+
+### What it costs downstream
+
+The armscye now responds to the arm raise through the *body* as well as the
+capsule: 45.9 cm at rest to 37.7 cm at 108°, where before the shoulder could
+not move at all.
+
 ## 8. Done
 
 Nothing yet beyond the documentation this section's own pair opened with. Items

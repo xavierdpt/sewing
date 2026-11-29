@@ -328,6 +328,68 @@ line('arms, shoulders and predefined poses');
     }
   }
 
+  // The shoulder girdle moves (todos/arms-todo.md item 10, targets T2 and T5).
+  // The checks that matter are not that it moves -- that is one line of code --
+  // but that moving it cannot disturb what the body is solved to, and cannot
+  // fold the surface.
+  {
+    const base = b.measure();
+    const shrug = new Body({ shoulderRaise: 1 });
+    const sm = shrug.measure();
+    check('a shrug lifts the shoulder', sm.shoulderHeight > base.shoulderHeight + 0.5,
+      `${base.shoulderHeight.toFixed(2)} -> ${sm.shoulderHeight.toFixed(2)} cm`);
+    const down = new Body({ shoulderRaise: -3 }).measure();
+    check('and it goes down as well as up', down.shoulderHeight < base.shoulderHeight - 2,
+      `${down.shoulderHeight.toFixed(2)} cm`);
+    // T2: raising the arm carries the shoulder with it, which is the thing the
+    // body could not do at all before -- the ring stack ignored every pose.
+    const up = new Body({ armRaise: 108 }).measure();
+    check('raising the arm raises the shoulder',
+      up.shoulderHeight > base.shoulderHeight + 0.5,
+      `${base.shoulderHeight.toFixed(2)} -> ${up.shoulderHeight.toFixed(2)} cm`);
+    check('and it is monotone in the arm raise', (() => {
+      let last = -Infinity;
+      for (const a of [10, 30, 60, 90, 108]) {
+        const h = new Body({ armRaise: a }).measure().shoulderHeight;
+        if (h < last - 1e-9) return false;
+        last = h;
+      }
+      return true;
+    })());
+    // THE REGRESSION THAT MATTERS. The lift is shaped to vanish at the neck
+    // ring and on the centre-back line, which is what keeps every measurement
+    // the body is solved to exactly where it was. If that shaping is ever
+    // broken this is what says so.
+    for (const o of [{ shoulderRaise: 1 }, { shoulderRaise: -5 }, { armRaise: 108 }]) {
+      const m = new Body(o).measure();
+      check(`the round trip survives ${JSON.stringify(o)}`,
+        Math.abs(m.neckCircumference - base.neckCircumference) < 1e-6
+        && Math.abs(m.backLength - base.backLength) < 1e-6
+        && Math.abs(m.bust - base.bust) < 1e-6,
+        `neck ${m.neckCircumference.toFixed(3)}, back ${m.backLength.toFixed(3)}`);
+    }
+    // A lift big enough to fold the surface is refused and SAID, rather than
+    // silently drawn: `vOfY` inverts y to v and a non-monotone meridian makes
+    // that meaningless.
+    const asked = new Body({ shoulderRaise: 3 });
+    check('a shrug bigger than the body can take is clamped and reported',
+      asked.shoulderLift < 3 && /shoulder raise/.test(asked.warning || ''),
+      `lift ${asked.shoulderLift.toFixed(2)} cm`);
+    let worstFold = 0;
+    for (const o of [{ shoulderRaise: 3 }, { shoulderRaise: -6 }, { armRaise: 110 },
+      { shoulderRaise: 3, armRaise: 110 }]) {
+      const body = new Body(o);
+      let prev = null;
+      for (let i = 0; i <= 400; i++) {
+        const y = body.point(0.25, i / 400)[1];
+        if (prev !== null) worstFold = Math.min(worstFold, y - prev);
+        prev = y;
+      }
+    }
+    check('and the side of the body never folds over itself', worstFold > -1e-6,
+      `worst step ${worstFold.toFixed(5)} cm`);
+  }
+
   const peri = (body, side = -1) => {
     const loop = body.armscye(side);
     let p = 0;

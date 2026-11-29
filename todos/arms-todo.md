@@ -22,6 +22,33 @@ bent, and the shoulders able to shrug. The spec's §1 is what exists, §2 the fi
 targets, §4 the missing parameters and §7 the seven questions only the user can
 settle.
 
+- [x] **10. Couple the shoulder ring to the arm raise, and give it a shrug.
+      DONE 2026-11-29.** Spec §7i. **T2 and T5 both deliver.** `shoulderRaise`
+      is the shrug; `scapularRise` is the share of an arm raise the girdle
+      carries, linear in `armRaise` because a constant 2:1 scapulohumeral ratio
+      implies that. The joint follows for free — item 7 made it a surface
+      point, so nothing new had to be wired to move it.
+
+      **The round trip is safe by construction, not by luck.** The lift is zero
+      at the neck ring and on the centre-back line, which is exactly where
+      `neckCircumference` and `backLength` are taken, so both read 36.020 and
+      41.000 at every setting, to 1e-6. Three gate checks assert it.
+
+      **The ceiling is the finding, and it was measured before the code was
+      written** — the discipline §7h ends on. The side meridian stops being
+      monotone between **+1.25 and +1.50 cm** of lift, and `vOfY` inverts y to
+      v, so a fold makes that function meaningless. There are **2.14 cm**
+      between the shoulder ring and the neck ring for a shrug to live in. The
+      lift is clamped to 0.55 of the gap (−5.50 to **+1.18** cm) and an ask
+      beyond it goes into `unmet`, which the HUD already shows.
+      `scapularRise` is 1.0 and not the ~2 cm a real shoulder rises **because
+      the body cannot express 2 cm** — the branch-point limit of tree node 41,
+      and an argument for D1 rather than a constant to tune.
+
+      **Downstream (§7e):** the five poses whose armscye moved are the five
+      with an arm raised past rest — *Arms overhead* 42.2 → 37.7 cm — and the
+      other six are identical to the millimetre. Gate **333 PASS, 0 FAIL** (+9).
+
 - [x] **10b. Check the inside/outside claim with a second method. DONE
       2026-11-29.** Prompted by the user asking whether the results of these
       experiments are trusted. Spec **§7h**. `tools/arms.mjs` gained a level-set

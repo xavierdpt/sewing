@@ -102,6 +102,43 @@ for (const field of ['rotation', 'lateralShift', 'shoulderDrop']) {
   }
 }
 
+// --------------------------------------- the shoulder girdle (T2, T5)
+//
+// Before 2026-11-29 the ring stack ignored every pose, so this table could
+// only have been a column of identical numbers. `limit` is what the surface
+// can actually take before the side of the body folds over itself.
+
+console.log('\nThe shoulder girdle: shrug, and the share of an arm raise it carries.');
+{
+  const lim = new Body().shoulderLiftLimit();
+  console.log(`  the lift is clamped to ${lim[0].toFixed(2)} .. ${lim[1].toFixed(2)} cm,`
+    + ' measured from where the meridian folds');
+  console.log('\nshrug (cm)   lift   shoulder y   seam   neck girth   back length');
+  for (const r of [-5, -3, -1, 0, 1, 2, 3]) {
+    const b = new Body({ shoulderRaise: r });
+    const m = b.measure();
+    console.log(`${pad(r.toFixed(1), 10)} ${pad(b.shoulderLift.toFixed(2), 6)}`
+      + ` ${pad(m.shoulderHeight.toFixed(2), 12)} ${pad(m.shoulderLength.toFixed(2), 6)}`
+      + ` ${pad(m.neckCircumference.toFixed(3), 12)} ${pad(m.backLength.toFixed(3), 13)}`
+      + (b.warning && /shoulder raise/.test(b.warning) ? '   clamped' : ''));
+  }
+  console.log('\narm raise   lift   shoulder y   armscye');
+  for (const a of [10, 30, 60, 90, 108]) {
+    const b = new Body({ armRaise: a });
+    const loop = b.armscye(-1);
+    let per = 0;
+    for (let i = 0; i < loop.length; i++) {
+      const p = loop[i].p, q = loop[(i + 1) % loop.length].p;
+      per += Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    }
+    console.log(`${pad(a, 9)} ${pad(b.shoulderLift.toFixed(2), 6)}`
+      + ` ${pad(b.measure().shoulderHeight.toFixed(2), 12)} ${pad(per.toFixed(1), 9)}`);
+  }
+  console.log('\n  The neck girth and the back length do not move, by construction: the');
+  console.log('  lift is zero at the neck ring and on the centre-back line, which is');
+  console.log('  where those two are taken. The shoulder SEAM does move, and should.');
+}
+
 // ------------------------------------------------- the girth profile (T3, T4)
 //
 // The arm's own shape, which until 2026-11-29 it did not have: one capsule of

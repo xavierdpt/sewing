@@ -2632,6 +2632,13 @@ fArms.add(params, 'pose', Object.keys(POSES)).name('pose').onChange((v) => {
 fArms.add(torso.m, 'armRaise', 0, 110, 1).name('arm raise (abduction)').onChange(refreshBody);
 fArms.add(torso.m, 'armForward', -40, 80, 1).name('arm forward (flexion)').onChange(refreshBody);
 fArms.add(torso.m, 'elbowFlex', 0, 145, 1).name('elbow bend').onChange(refreshBody);
+// T5 and T2. The body clamps both to what the surface can take and says so in
+// the HUD's warning when it has to, so the slider may legitimately ask for
+// more than it gets -- `Body.shoulderLiftLimit`.
+fArms.add(torso.m, 'shoulderRaise', -6, 3, 0.1).name('shrug (shoulders up/down)')
+  .onChange(refreshBody);
+fArms.add(torso.m, 'scapularRise', 0, 3, 0.1)
+  .name('how far the shoulder follows the arm, cm per 90 deg').onChange(refreshBody);
 fArms.add(torso.m, 'legSpread', 0, 35, 1).name('legs apart (abduction)').onChange(refreshBody);
 fArms.add(torso.m, 'legForward', -20, 95, 1).name('legs forward (sitting)').onChange(refreshBody);
 fArms.add(torso.m, 'stride', 0, 45, 1).name('stride (one fore, one back)').onChange(refreshBody);
