@@ -343,6 +343,14 @@ outrank the pattern-editor six below.
       garment*: pattern, try a pattern on, flare and gathers, sewing by hand,
       the drape, the cutting table, view.
 
+      **Still seven on 2026-11-28 after the two command menus**
+      ([action-menus-spec.md](action-menus-spec.md)): `actions ▾` and
+      `import / export ▾` took fourteen *buttons* off seven of these sections
+      and no section itself, so this count is untouched by them — but two of
+      the folders left behind, *try a pattern on* and *sewing by hand*'s
+      `sew`, are now numbers named after an action on another menu, which is
+      worth knowing when they are moved.
+
       *Do:* move them, newest-pressed first — *the cutting table* and *sewing
       by hand* are the two that want to be open beside the garment at once,
       which is the case the dialogs were built for. One per commit, and
@@ -357,19 +365,28 @@ outrank the pattern-editor six below.
       as the refresh path, or the moved dialog shows stale numbers after a
       programmatic `params` change.
 
-- [ ] **The help strip is wrong about a key someone presses.**
-      `app/index.html:109` advertises `T try on`; `main.js:3495` binds `t` to
-      `openTable()`. Try-on is reachable only from the panel's *try a pattern
-      on* folder. This is rule 9's failure on the one line of the page whose
-      entire job is to say what the keys do.
-
-      *Do:* check the whole strip against the handler at `main.js:3478`, not
-      just this entry — a line that was wrong about one key has no claim to be
-      trusted about the rest.
-
-      *Acceptance:* every key the strip names dispatched as a real `keydown`
-      and the resulting call named, so the strip is a measurement rather than
-      a caption.
+- [x] **The help strip is wrong about a key someone presses** — done
+      2026-11-28, with the actions menu
+      ([action-menus-spec.md](action-menus-spec.md) §4,
+      [action-menus-todo.md](action-menus-todo.md) item 3). `T` says *cutting
+      table*, `space` says *relax / play*, and **`X` is listed at last** — it
+      welded a garment and dropped it while the strip said nothing about it.
+      Try-on has no key at all and is the first entry on the actions menu, so
+      the strip no longer promises one. Every key it names was dispatched as a
+      real `keydown` on the served page and what it did read back; `space` and
+      `U` are the two that answer nothing, correctly in both cases.
+      **The same sentence was in the HUD** — *press K to draft a skirt for it,
+      or T to try a pattern on* — which a grep for the strip would not have
+      found; it was caught by looking at the screenshot, and is corrected too.
+      *Originally:* `app/index.html:109` advertises `T try on`;
+      `main.js:3495` binds `t` to `openTable()`. Try-on is reachable only from
+      the panel's *try a pattern on* folder. This is rule 9's failure on the
+      one line of the page whose entire job is to say what the keys do.
+      *Do:* check the whole strip against the handler, not just this entry — a
+      line that was wrong about one key has no claim to be trusted about the
+      rest. *Acceptance:* every key the strip names dispatched as a real
+      `keydown` and the resulting call named, so the strip is a measurement
+      rather than a caption.
 
 - [ ] **The lil-gui panel is still titled `'bodice'`** (`main.js:2443`) — the
       same constant the menubar stopped claiming on 2026-10-17, one panel

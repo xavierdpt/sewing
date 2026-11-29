@@ -111,14 +111,17 @@ person at the screen can see.
 
 ## What is on the bar so far
 
-Five entries over eleven dialogs, read off the running page rather than off
-the source — `(unsaved) · body ▾ · fit · files · cloth · tests ▾`:
+Seven entries over eleven dialogs and eight commands, read off the running
+page rather than off the source — `(unsaved) · body ▾ · fit · actions ▾ ·
+import / export ▾ · files · cloth · tests ▾`:
 
 | entry | dialog title | what it holds |
 |---|---|---|
 | **body ▾** | *a menu* | → **size and units** (the size chart, the unit, `reframe the view`), **measurements** (titled `measurements (cm)`, 17 sliders + the nested breadth-and-depth 4), **shape**, **asymmetry**, **arms, legs and poses** |
 | **fit** | fit (static, no physics) | the static fit onto the body: nine rows, `relax` and the eight numbers it reads ([fit-dialog-spec.md](../todos/fit-dialog-spec.md)) |
-| **files** | save and load | the dress form and the pattern, the SVG, the OBJ (docs/14-editing.md §5) |
+| **actions ▾** | *a menu of commands* | → `try the current pattern on`, `1. lay the pieces out [J]`, `2. sew / stop the seams [W]`, `3. weld what closed, and drop [X]` ([action-menus-spec.md](../todos/action-menus-spec.md)) |
+| **import / export ▾** | *a menu of commands* | → the pattern JSON in, the pattern SVG and JSON out, the garment OBJ out |
+| **files** | save and load | the dress form and the pattern: saving, not exporting (docs/14-editing.md §5) |
 | **cloth** | cloth | the fabric parameters every test draws on |
 | **tests ▾** | *a menu* | → **disc** (the disc with a hole), **accordion** (the pleated strip), **drape (Cusick)** (the drape coefficient), **cantilever (Peirce)** (bending length) |
 
@@ -155,7 +158,8 @@ python3 tools/viewshot.py bar.png --clear-ui-state \
 ## Migrating the rest
 
 **Seven sections are still in the single panel** — the shape this document
-opens by calling the problem. Measured the same way, reading
+opens by calling the problem. (Unchanged by the two command menus of
+2026-11-28: they took fourteen *buttons* off seven sections, and no section.) Measured the same way, reading
 `.lil-gui.autoPlace > .children > .lil-gui > .title` (the `.root` selector
 also catches the folders *inside* the dialogs, which is how the first reading
 of this counted one too many), 2026-11-28, on the repository copy and on the
@@ -288,19 +292,38 @@ of real information in that title, *that every test shares these numbers and
 changing one changes all of them*, was the part being cut off; it is the hint
 now, where it can be read.
 
-## Two labels that are still wrong
+## A menu of commands, and the labels it put right
 
-Neither is in `dockui.js`, and both are the same fault the brand cell had —
-a constant where a reading of the program's own state belongs. They are
-written down here rather than fixed in passing, because each is a change to
-`main.js` and wants the gate:
+Two more entries went on the bar on 2026-11-28, and they are a different kind
+of entry: `actions ▾` and `import / export ▾` hold **commands**, not dialogs.
+The user's criterion was what the thing does to the screen — *"'try the
+current pattern on', then J, then W and X are actions that change what's on
+screen so they should go in an action menu. Export/import actions should go in
+their own menu."* `Menu.command({ label, run, hint })` in `dockui.js` fires on
+the pick and closes the menu, with no window in between; a command has no open
+state, so it never carries the dot and is not counted by `_sync` — a menu of
+commands alone is never lit, which is right, because nothing of it is on
+screen.
 
-* **`app/index.html:109` advertises `T try on`.** `main.js:3495` binds `t` to
-  `openTable()`; try-on is reachable only from the panel's *try a pattern on*
-  folder. The help strip is wrong about a key someone presses — rule 9's
-  failure in its purest form, on the one line of the page whose whole job is
-  to say what the keys do. Check the rest of that strip against the handler at
-  `main.js:3478` while fixing it, not just this entry.
-* **`main.js:2443` titles the lil-gui panel `'bodice'`.** The same word the
-  menubar stopped claiming, one panel over, and wrong for the same reason:
+What made it a request rather than a tidy-up is that the same eight things
+were written out **fourteen times over seven sections** — four copies of
+`[J]`, three of `exportPattern` under three different names. All fourteen rows
+are gone, so each is pressed in one place now, and the `files` dialog is left
+holding what it is for: **saving is not exporting**, a saved form being read
+back by this program and an exported SVG being printed and cut.
+[action-menus-spec.md](../todos/action-menus-spec.md), with every entry driven
+through a real click on the served page in
+[action-menus-todo.md](../todos/action-menus-todo.md) item 3.
+
+That work also closed the first of the two labels this section used to list:
+
+* **`app/index.html` advertised `T try on`**, and `t` opens the cutting
+  table. The whole strip was checked key by key against the handler, as the
+  entry asked: `T` says *cutting table*, `space` says *relax / play*, and
+  **`X` is listed at last** — a key that welded and dropped a garment while
+  saying nothing. The same sentence was in the **HUD**, which the grep for the
+  strip would not have found; it was caught by looking at the screenshot, and
+  it names the actions menu now.
+* **`main.js` titles the lil-gui panel `'bodice'`.** Still open. The same word
+  the menubar stopped claiming, one panel over, and wrong for the same reason:
   `params.garment` also offers `skirt`, `dress`, `torso` and `full`.

@@ -269,12 +269,15 @@ build image, not taken from the committed `app/wasm/` — measured byte-identica
 on 2026-11-26. `docker/knowledge-tree/` is a *different* pair of images, for the
 knowledge tree's own browser on `:3001`, and serves none of this.
 
-Keys, read off the handler at `app/js/main.js:3478` rather than off the help strip —
-which is wrong about `T`, recorded as an open item in
-[19-todo.md](../todos/19-todo.md):
+Keys, read off the handler rather than off the help strip. The strip said
+`T try on` and omitted `X` until 2026-11-28, when it was checked key by key
+against the handler and corrected with the actions menu
+([action-menus-spec.md](../todos/action-menus-spec.md) §4); the two now agree,
+and the agreement was driven, not read:
 
 `space` play/pause, or relax 20 where there is no simulation · `E` export OBJ · `P` print the pattern ·
 `I` import a pattern · `T` open the **cutting table** · `U` undo a table edit ·
+`X` weld what closed and drop it ·
 `D` drop test · `A` accordion drop · `K` draft and hang a skirt ·
 `J` lay the pieces out · `W` sew / stop the seams ·
 `C` cycle colour mode (defect / strain / fit / plain).
@@ -284,7 +287,8 @@ which is wrong about `T`, recorded as an open item in
 library ([tile-library-spec.md](../todos/tile-library-spec.md)).
 **`space` means one of two things**: the handler reads `if (sim) playing = !playing; else doRelax(20)`,
 so it relaxes exactly where there is a mesh and no simulation — the
-`try the current pattern on` button and **I**, which sew and drape a pattern
+`try the current pattern on` — on the **actions** menu since 2026-11-28, not in
+the panel — and **I**, which sew and drape a pattern
 geometrically and build no `Cloth`. Measured 2026-11-28 by driving the served
 page: there `space` moved the garment 2.54 cm; with a skirt hanging, which does
 have a simulation, it moved it 0.0000 cm and paused the cloth instead; on a page

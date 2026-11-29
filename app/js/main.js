@@ -2291,11 +2291,14 @@ function updateHUD(opts = {}) {
         : '')
       // This said "step one: the body. turn on shell or press T" -- the old
       // pipeline's numbering, body -> tiled shell -> unfold, which the project
-      // left and tile-library-todo.md item 5 removed. It now names the two keys
-      // that actually follow the body.
+      // left and tile-library-todo.md item 5 removed. It then named K and T as
+      // "draft a skirt" and "try a pattern on", and T DOES NEITHER: it opens
+      // the cutting table. Try-on has no key at all; it is the first entry on
+      // the actions menu (todos/action-menus-spec.md section 4, the same
+      // correction as the help strip's).
       + '<div style="margin-top:6px;color:#9aa0aa;font-size:11px">'
-      + 'the body. press <b>K</b> to draft a skirt for it, '
-      + 'or <b>T</b> to try a pattern on.</div>';
+      + 'the body. press <b>K</b> to draft a skirt for it, or pick '
+      + '<b>try the current pattern on</b> from the actions menu.</div>';
     return;
   }
   const cls0 = (ok) => (ok ? 'ok' : 'warn');
@@ -2660,6 +2663,57 @@ fFit.add(params, 'edgePasses', 1, 8, 1);
 fFit.add(params, 'faceClearance', 0, 1, 0.05).name('lift tiles off body');
 fFit.add({ relax: () => doRelax() }, 'relax').name('relax [space]');
 
+// ------------------------------------------------- the actions, and files
+//
+// Two menus of COMMANDS, which is a different kind of entry from the rest of
+// the bar: `body` and `tests` group windows full of numbers, and these group
+// things that happen once when they are picked (dockui.js `Menu.command`).
+//
+// The user's criterion, 2026-11-28: *"'try the current pattern on', then J,
+// then W and X are actions that change what's on screen so they should go in
+// an action menu. Export/import actions should go in their own menu."* Every
+// one of these eight was written out three to five times across seven
+// sections of the panel -- four copies of J alone -- and those copies are
+// gone, so the menu is the one place each is pressed.
+// todos/action-menus-spec.md.
+const actionsMenu = bar.menu({ id: 'actions', label: 'actions' });
+actionsMenu.command({
+  label: 'try the current pattern on', run: tryOnCurrent,
+  hint: 'sew the pattern in hand and lay it on the body geometrically: no physics, no clock',
+});
+// 1-2-3 because J -> W -> X is a real sequence, and this menu is now the only
+// place it is written down: it used to be numbered inside two folders.
+actionsMenu.command({
+  label: '1. lay the pieces out [J]', run: startAssembly,
+  hint: 'lift the pieces onto the body as cloth, gravity off, nothing moving yet',
+});
+actionsMenu.command({
+  label: '2. sew / stop the seams [W]', run: toggleSewing,
+  hint: 'draw the selected seams closed at a constant feed; press again to stop the pass where it is',
+});
+actionsMenu.command({
+  label: '3. weld what closed, and drop [X]', run: finishAssembly,
+  hint: 'weld only the seams that actually closed, then let the garment fall',
+});
+
+const ioMenu = bar.menu({ id: 'io', label: 'import / export' });
+ioMenu.command({
+  label: 'import a pattern (JSON) and try it on [I]', run: importPatternFile,
+  hint: 'read a pattern JSON file back in, sew it and lay it on the body',
+});
+ioMenu.command({
+  label: 'export the pattern as SVG [P]', run: exportPattern,
+  hint: 'the pieces flat at true scale, seam allowance and all: the file you print and cut',
+});
+ioMenu.command({
+  label: 'export the pattern as JSON', run: exportPatternJSONFile,
+  hint: 'the pattern as this program reads it -- pieces, seams and darts',
+});
+ioMenu.command({
+  label: 'export the garment as OBJ [E]', run: exportOBJ,
+  hint: 'the garment as it stands on screen, as a mesh',
+});
+
 const fPat = gui.addFolder('pattern');
 // `covers`, `ease`, `vLo` and `vHi` were in the `shell (step two)` folder, which
 // went with the tile library (tile-library-todo.md item 4). They were never the
@@ -2679,13 +2733,15 @@ fPat.add(params, 'gores', 4, 20, 1).name('gores (panels)');
 fPat.add(params, 'patternRows', 12, 60, 2).name('vertical resolution');
 fPat.add(params, 'seamAllowanceCm', 0, 2.5, 0.1).name('seam allowance cm');
 fPat.add(params, 'fabricWidthCm', 90, 160, 5).name('fabric width cm');
-fPat.add({ p: exportPattern }, 'p').name('export pattern SVG [P]');
-fPat.add({ j: exportPatternJSONFile }, 'j').name('export pattern JSON');
 fPat.add({ d: redraftForThisBody }, 'd').name('re-draft for this body');
 
+// Two numbers and no button: `try the current pattern on` is on the actions
+// menu now, with the other three things that change what is on screen
+// (todos/action-menus-spec.md). What is left here is what the try-on READS,
+// so the folder still says what the numbers are for -- but a section named
+// after an action it no longer performs is named in that spec's section 5 as
+// code that no longer fits, for whoever moves this folder to the bar.
 const fTry = gui.addFolder('try a pattern on');
-fTry.add({ i: importPatternFile }, 'i').name('import pattern JSON [I]');
-fTry.add({ t: tryOnCurrent }, 't').name('try the current pattern on');
 fTry.add(params, 'gravity', 0, 0.03, 0.001).name('gravity');
 fTry.add(params, 'drapeIters', 40, 400, 20).name('drape iterations');
 
@@ -2695,6 +2751,11 @@ fTry.add(params, 'drapeIters', 40, 400, 20).name('drape iterations');
  * Saving and loading, on its own menu: the dress form and the pattern are the
  * two things in here that are WORK -- measured with a tape, or edited piece by
  * piece -- and everything else can be regenerated from them.
+ *
+ * SAVING IS NOT EXPORTING, which is why the SVG, the OBJ and the pattern
+ * import left this dialog on 2026-11-28 for the `import / export` menu: a
+ * saved form is read back by this program, and an exported SVG is printed and
+ * cut. todos/action-menus-spec.md section 2.
  */
 const filesDialog = dialogGUI({
   id: 'files', label: 'files', title: 'save and load', width: 430,
@@ -2705,9 +2766,6 @@ fFiles.add({ s: saveForm }, 's').name('save the dress form');
 fFiles.add({ l: loadForm }, 'l').name('load a dress form');
 fFiles.add({ s: savePattern }, 's').name('save the pattern (darts and all)');
 fFiles.add({ l: loadPatternToTable }, 'l').name('load a pattern onto the table');
-fFiles.add({ i: importPatternFile }, 'i').name('load a pattern and try it on [I]');
-fFiles.add({ p: exportPattern }, 'p').name('print the pattern SVG [P]');
-fFiles.add({ e: exportOBJ }, 'e').name('export the garment OBJ [E]');
 
 // ------------------------------------------------- the two drop tests
 //
@@ -2833,14 +2891,11 @@ fSkirt.add(params, 'skirtGather', 1, 3, 0.1).name('gather (1 = flat, 2 = dirndl)
 fSkirt.add(params, 'skirtEaseCm', 0, 4, 0.5).name('waist ease cm');
 fSkirt.add(params, 'skirtEdge', 2, 5, 0.25).name('triangle edge cm');
 fSkirt.add({ k: startSkirt }, 'k').name('draft, sew and hang it [K]');
-fSkirt.add({ j: startAssembly }, 'j').name('1. lay the pieces out [J]');
-fSkirt.add({ w: toggleSewing }, 'w').name('2. sew / stop the seams [W]');
 fSkirt.add(params, 'standoffCm', 2, 20, 1).name('arrange this far out, cm');
 fSkirt.add(params, 'stitchSeconds', 0.5, 6, 0.5).name('seconds to sew the seams');
 fSkirt.add(params, 'pinWaist').name('waistband (off = it slides off)');
 fSkirt.add(params, 'waistPinReachCm', 2, 40, 1)
   .name('waistband reaches this far, cm');
-fSkirt.add({ p: exportPattern }, 'p').name('print the pattern [P]');
 // A deliberately lopsided fixture, because a symmetric garment hides
 // left-right mistakes: a mirrored piece and a correct one look the same.
 // app/js/skirtdarts.js says what it cuts and why. It goes on the TABLE, so
@@ -2862,8 +2917,6 @@ fSkirt.add({ d: cutAsymmetricDarts }, 'd').name('cut asymmetric darts into it');
  * gesture that does the same thing.
  */
 const fHand = gui.addFolder('sewing by hand -- select, move, sew');
-
-fHand.add({ j: startAssembly }, 'j').name('1. lay the pieces out [J]');
 
 const fSel = fHand.addFolder('select');
 fSel.add({ a: () => { if (assembling) setSelection(assembling.pattern.panels.map((_, i) => i)); } },
@@ -2910,9 +2963,9 @@ fMove.add({ e: () => selectionAction(arrange.reroll) }, 'e')
   .name('re-roll to hug the body here');
 fMove.add({ r: () => selectionAction(arrange.reset) }, 'r').name('reset to the placement hints');
 
+// The numbers the sewing reads. W and X are on the actions menu
+// (todos/action-menus-spec.md); they were steps 2 and 3 here.
 const fSew = fHand.addFolder('sew');
-fSew.add({ w: toggleSewing }, 'w').name('2. sew / stop the selection [W]');
-fSew.add({ x: finishAssembly }, 'x').name('3. weld what closed, and drop [X]');
 fSew.add(params, 'sewSpeedCmPerSec', 0.25, 20, 0.25).name('sewing speed, cm/s')
   .onChange((v) => { if (sim) sim.opts.sewSpeedCmPerSec = v; });
 fSew.add(params, 'maxTensionGf', 5, 1000, 5).name('thread strength, gram-force')
@@ -3064,7 +3117,6 @@ fView.add(params, 'showTiles').onChange((v) => {
   if (clothMesh) clothMesh.visible = v;
 });
 fView.add(params, 'showSeams').onChange((v) => { if (seamLines) seamLines.visible = v; });
-fView.add({ e: exportOBJ }, 'e').name('export OBJ [E]');
 
 // ------------------------------------------------- the cutting table
 

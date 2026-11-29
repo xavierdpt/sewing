@@ -154,12 +154,13 @@ export class MenuBar {
 }
 
 /**
- * A menubar entry that drops a short list of dialogs.
+ * A menubar entry that drops a short list of dialogs, of commands, or of both.
  *
  * It holds no state of its own: the entries are the same `Dialog`s, opened
- * and closed the same way. The menu is transient -- it closes on the next
- * click, on Escape, and on choosing something -- so it is never a place the
- * person has to tidy up afterwards.
+ * and closed the same way, plus `command` entries, which hold no state at all.
+ * The menu is transient -- it closes on the next click, on Escape, and on
+ * choosing something -- so it is never a place the person has to tidy up
+ * afterwards.
  */
 class Menu {
   constructor(bar, { id, label }) {
@@ -189,6 +190,41 @@ class Menu {
     this.pop.appendChild(btn);
     this.items.push(dlg);
     dlg.menu = this;
+  }
+
+  /**
+   * An entry that DOES something instead of opening a dialog.
+   *
+   * The bar's other menus group windows full of numbers. These group actions:
+   * `1. lay the pieces out [J]`, `export the pattern as SVG [P]` -- things
+   * that happen once, when picked. Wrapping each one in a one-button dialog
+   * would have cost two clicks and a window to close, so the entry fires
+   * directly (todos/action-menus-spec.md section 3).
+   *
+   * A command has no open state, which is three small consequences and not
+   * one: it is not pushed onto `items`, so `_sync` cannot count it and a menu
+   * of commands alone is never lit; it never carries the dot that means "this
+   * dialog is already on screen"; and the key, if it has one, goes in the
+   * label in brackets, where the panel's buttons wrote it and where a person
+   * actually reads it.
+   *
+   * @param {object} opts
+   * @param {string} opts.label  the entry, key in brackets if it has one
+   * @param {function} opts.run  what picking it does
+   * @param {string} [opts.hint] a tooltip: what it does, in full
+   * @returns {HTMLButtonElement}
+   */
+  command({ label, run, hint = '' }) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'menu-item';
+    btn.textContent = label;
+    if (hint) btn.title = hint;
+    // Closed FIRST, then run: an action that opens a file picker or throws
+    // would otherwise leave the menu standing over the page it changed.
+    btn.addEventListener('click', () => { this.close(); run(); });
+    this.pop.appendChild(btn);
+    return btn;
   }
 
   _sync() {
