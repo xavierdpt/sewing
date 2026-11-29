@@ -57,14 +57,14 @@ item is marked done, never deleted, and the spec references it back (rule 11).
       two folders that lost their button while keeping their fields.
       `kt_check`: no problems.
 
-      **`kt_add_link` still rejects `to_id`** -- *Expected number, received
-      string* -- although 7c1efc8 fixed exactly that. The fix is in `kt/`; the
-      running MCP server was started before it, so it is serving the old
-      schema and a restart is the user's to make. Two consequences left
-      standing: node 23's link note to node 6 still reads *"the same four steps
-      as keys"*, and node 6 has no link row back to node 23. Both
-      cross-references are in the prose by title, which is what
-      `kt/writing_style.md` asks for; the rows are not.
+      **The link rows are in** -- after the user reconnected the MCP server.
+      `kt_add_link` had rejected `to_id` again (*Expected number, received
+      string*) although 7c1efc8 fixed exactly that: the running server predated
+      the fix and was serving the old schema, so the first attempt here failed
+      and the reconnection is what took it. Node 23's note on its link to node
+      6 now reads *the five keys measured end to end* rather than the four steps
+      it was written for, and node **6** has a link row back to node **23**,
+      which item 5 could not give it. `kt_check` after: no problems.
 
 - [ ] **6. The two actions the request still has not named** — `re-draft for
       this body` in `pattern` and `re-drape what is on screen now` in `the
